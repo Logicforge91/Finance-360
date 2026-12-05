@@ -6,10 +6,11 @@ import FamilyWorkspace from "./features/dashboard/FamilyWorkspace.tsx";
 import MetricCard from "./features/dashboard/MetricCard.tsx";
 import TransactionRow from "./features/transactions/TransactionRow.tsx";
 import AddTransactionModal from "./features/transactions/AddTransactionModal.tsx";
+import TransactionWorkspace from "./features/transactions/TransactionWorkspace.tsx";
 import { categories, initialTransactions } from "./data/financeData.ts";
 import navItems from "./data/navigation.ts";
 import { cn } from "./utils/classNames.ts";
-import type { UserRole } from "./types/finance.ts";
+import type { Transaction, UserRole } from "./types/finance.ts";
 import { serverEnforcementNotice } from "./services/accessControl.ts";
 import AuthFlow from "./features/auth/AuthFlow.tsx";
 import { formatCurrency } from "./utils/formatCurrency.ts";
@@ -25,8 +26,9 @@ function App() {
   const [selectedMonth, setSelectedMonth] = useState("November 2024");
   const [period, setPeriod] = useState("This month");
   const [showModal, setShowModal] = useState(false);
+  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [transactions, setTransactions] = useState(initialTransactions);
+  const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions);
   const [toast, setToast] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [role, setRole] = useState<UserRole>("Admin");
@@ -34,7 +36,62 @@ function App() {
   const monthLabel = useMemo(() => selectedMonth.split(" ")[0], [selectedMonth]);
   const announce = function (message) { setToast(message); window.setTimeout(() => setToast(""), 2800); };
   const handleNav = function (label) { setActiveNav(label); setMobileNavOpen(false); };
-  const addTransaction = function (transaction) { setTransactions((current) => [transaction, ...current]); setShowModal(false); announce("Transaction added to your register"); };
+  const makeTransactionId = function () { return "txn-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8); };
+  const addTransaction = function (draft) {
+    const formattedAmount = formatCurrency(draft.amount);
+    const base = { ...draft, member: "Alex Morgan", owner: "Alex Morgan", status: "posted", icon: draft.type === "transfer" ? "split" : draft.type === "income" || draft.type === "refund" ? "briefcase" : "receipt", color: draft.type === "income" || draft.type === "refund" ? "blue" : draft.type === "transfer" ? "purple" : "mint" };
+    const merchant = draft.description || draft.merchant || "Account transfer";
+    if (draft.type === "transfer") {
+      const outgoingId = makeTransactionId();
+      const incomingId = makeTransactionId();
+      const outgoing = { ...base, id: outgoingId, merchant, amount: "-" + formattedAmount, account: draft.account, destinationAccount: draft.destinationAccount, linkedTransactionId: incomingId };
+      const incoming = { ...base, id: incomingId, merchant, amount: "+" + formattedAmount, account: draft.destinationAccount, destinationAccount: draft.account, linkedTransactionId: outgoingId };
+      setTransactions((current) => [outgoing, incoming, ...current]);
+    } else {
+      const sign = draft.type === "income" || draft.type === "refund" ? "+" : "-";
+      setTransactions((current) => [{ ...base, id: makeTransactionId(), merchant, amount: sign + formattedAmount }, ...current]);
+    }
+    setShowModal(false);
+    setEditingTransaction(null);
+    announce(draft.type === "transfer" ? "Linked transfer saved" : "Transaction added to your register");
+  };
+  const saveTransaction = function (draft) {
+    if (!editingTransaction) return addTransaction(draft);
+    const sign = draft.type === "transfer" ? (editingTransaction.amount.trim().startsWith("+") ? "+" : "-") : draft.type === "income" || draft.type === "refund" ? "+" : "-";
+    const updated = { ...editingTransaction, ...draft, merchant: draft.description || editingTransaction.merchant, amount: sign + formatCurrency(draft.amount), status: "posted", linkedTransactionId: draft.type === "transfer" ? editingTransaction.linkedTransactionId : undefined };
+    setTransactions((current) => current.filter((transaction) => !(transaction.id === editingTransaction.linkedTransactionId && draft.type !== "transfer")).map((transaction) => {
+      if (transaction.id === editingTransaction.id) return updated;
+      if (draft.type === "transfer" && transaction.id === editingTransaction.linkedTransactionId) {
+        return { ...updated, id: transaction.id, account: draft.destinationAccount, destinationAccount: draft.account, amount: (sign === "+" ? "-" : "+") + formatCurrency(draft.amount), linkedTransactionId: editingTransaction.id };
+      }
+      return transaction;
+    }));
+    setShowModal(false);
+    setEditingTransaction(null);
+    announce("Transaction updated");
+  };
+  const deleteTransaction = function (transaction) {
+    if (!window.confirm("Delete this transaction? This cannot be undone.")) return;
+    const linkedIds = [transaction.id, transaction.linkedTransactionId].filter(Boolean);
+    setTransactions((current) => current.filter((record) => !linkedIds.includes(record.id)));
+    announce(transaction.linkedTransactionId ? "Linked transfer deleted" : "Transaction deleted");
+  };
+  const importTransactions = function (rows) {
+    const imported = rows.flatMap((row) => {
+      const formattedAmount = formatCurrency(row.amount);
+      const merchant = row.merchant || row.description || "Imported transaction";
+      const base = { ...row, merchant, member: "Alex Morgan", owner: row.owner || "Alex Morgan", status: "posted", icon: row.type === "transfer" ? "split" : row.type === "income" || row.type === "refund" ? "briefcase" : "receipt", color: row.type === "income" || row.type === "refund" ? "blue" : row.type === "transfer" ? "purple" : "mint" };
+      if (row.type === "transfer") {
+        const outgoingId = makeTransactionId();
+        const incomingId = makeTransactionId();
+        return [{ ...base, id: outgoingId, amount: "-" + formattedAmount, account: row.account, destinationAccount: row.destinationAccount, linkedTransactionId: incomingId }, { ...base, id: incomingId, amount: "+" + formattedAmount, account: row.destinationAccount, destinationAccount: row.account, linkedTransactionId: outgoingId }];
+      }
+      const sign = row.type === "income" || row.type === "refund" ? "+" : "-";
+      return [{ ...base, id: makeTransactionId(), amount: sign + formattedAmount }];
+    });
+    setTransactions((current) => [...imported, ...current]);
+    announce(imported.length + " transactions imported");
+  };
 
   if (!authenticated) return <AuthFlow onAuthenticated={() => setAuthenticated(true)} />;
 
@@ -50,10 +107,10 @@ function App() {
     <main className="main-content">
       <header className="topbar"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileNavOpen(true)}><Icon name="menu" size={21} /></button><button className="workspace-switcher" onClick={() => announce("Workspace switcher opened")}><span className="workspace-avatar">FM</span><span><strong>Morgan family</strong><small>Personal workspace</small></span><Icon name="chevron" size={14} /></button><div className="breadcrumb"><span>Family workspace</span><Icon name="chevronRight" size={14} /><strong>{activeNav}</strong></div><div className="topbar-actions"><label className="global-search"><Icon name="search" size={17} /><span className="sr-only">Search your family finances</span><input aria-label="Search your family finances" placeholder="Search family finances" onKeyDown={(event) => { if (event.key === "Enter") announce("Search is ready for your transactions"); }} /></label><button className="quick-add-header" onClick={() => setShowModal(true)}><Icon name="plus" size={16} /> <span>Quick add</span></button><button className="icon-button theme-button" aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"} onClick={() => setTheme(theme === "light" ? "dark" : "light")}><Icon name={theme === "light" ? "moon" : "sun"} size={18} /></button><button className="icon-button notification-button" aria-label="Notifications" onClick={() => announce("You have 3 new notifications")}><Icon name="bell" size={19} /><i /></button><div className="topbar-divider" /><label className="role-switcher"><span className="sr-only">Preview role</span><select value={role} onChange={(event) => setRole(event.target.value as UserRole)} aria-label="Preview workspace role"><option>Admin</option><option>Member</option><option>Viewer</option></select></label><button className="topbar-profile" onClick={() => announce("Profile menu opened")}><div className="avatar">AM</div><span className="profile-label"><strong>Alex Morgan</strong><small>{role}</small></span><Icon name="chevron" size={14} /></button></div></header>
       <div className="content-wrap">
-        {activeNav === "Dashboard" ? <Dashboard monthLabel={monthLabel} period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={transactions} onNavigate={handleNav} announce={announce} /> : activeNav === "Transactions" ? <TransactionsView transactions={transactions} setShowModal={setShowModal} announce={announce} /> : activeNav === "Financial calendar" ? <CalendarView monthLabel={monthLabel} announce={announce} /> : activeNav === "Debt management" ? <DebtView announce={announce} /> : activeNav === "Annual reports" ? <ReportsView announce={announce} /> : activeNav === "Net worth" ? <NetWorthView announce={announce} /> : <FeatureView label={activeNav} role={role} announce={announce} />}
+        {activeNav === "Dashboard" ? <Dashboard monthLabel={monthLabel} period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={transactions} onNavigate={handleNav} announce={announce} /> : activeNav === "Transactions" ? <TransactionWorkspace transactions={transactions} onCreate={() => { setEditingTransaction(null); setShowModal(true); }} onEdit={(transaction) => { setEditingTransaction(transaction); setShowModal(true); }} onDelete={deleteTransaction} onImport={importTransactions} announce={announce} /> : activeNav === "Financial calendar" ? <CalendarView monthLabel={monthLabel} announce={announce} /> : activeNav === "Debt management" ? <DebtView announce={announce} /> : activeNav === "Annual reports" ? <ReportsView announce={announce} /> : activeNav === "Net worth" ? <NetWorthView announce={announce} /> : <FeatureView label={activeNav} role={role} announce={announce} />}
       </div>
     </main>
-    {showModal && <AddTransactionModal onClose={() => setShowModal(false)} onAdd={addTransaction} />}
+    {showModal && <AddTransactionModal initialTransaction={editingTransaction} onClose={() => { setShowModal(false); setEditingTransaction(null); }} onAdd={saveTransaction} />}
     {toast && <div className="toast"><span className="toast-check"><Icon name="check" size={14} /></span>{toast}</div>}
   </div>;
 }
@@ -82,7 +139,9 @@ function Dashboard({ monthLabel, period, setPeriod, selectedMonth, setSelectedMo
     return memberMatches && accountMatches && viewMatches;
   });
   const income = filteredTransactions.filter((transaction) => transaction.type === "income").reduce((total, transaction) => total + Math.abs(parseTransactionAmount(transaction.amount)), 0);
-  const expenses = filteredTransactions.filter((transaction) => transaction.type === "expense").reduce((total, transaction) => total + Math.abs(parseTransactionAmount(transaction.amount)), 0);
+  const expenseTotal = filteredTransactions.filter((transaction) => transaction.type === "expense").reduce((total, transaction) => total + Math.abs(parseTransactionAmount(transaction.amount)), 0);
+  const refundTotal = filteredTransactions.filter((transaction) => transaction.type === "refund").reduce((total, transaction) => total + Math.abs(parseTransactionAmount(transaction.amount)), 0);
+  const expenses = Math.max(0, expenseTotal - refundTotal);
   const surplus = income - expenses;
   const balance = 177190.83 + surplus;
   const debt = 72760;

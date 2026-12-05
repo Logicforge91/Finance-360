@@ -1,5 +1,6 @@
 export type MemberRole = "Owner" | "Partner" | "Teen account" | "Child savings";
-export type TransactionType = "income" | "expense";
+export type TransactionType = "income" | "expense" | "refund" | "transfer";
+export type TransactionStatus = "posted" | "pending" | "needs_review";
 export type UserRole = "Admin" | "Member" | "Viewer";
 
 export type FamilyMember = {
@@ -21,6 +22,14 @@ export type Transaction = {
   member?: string;
   account?: string;
   visibility?: "private" | "shared";
+  id?: string;
+  owner?: string;
+  status?: TransactionStatus;
+  destinationAccount?: string;
+  description?: string;
+  notes?: string;
+  receiptName?: string;
+  linkedTransactionId?: string;
 };
 
 export type FinanceRoute = {
