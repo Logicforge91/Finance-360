@@ -14,11 +14,12 @@ import ExpenseSplitWorkspace from "./features/expense-split/ExpenseSplitWorkspac
 import DebtWorkspace from "./features/loans/DebtWorkspace.tsx";
 import InvestmentWorkspace from "./features/investments/InvestmentWorkspace.tsx";
 import ReportsWorkspace from "./features/reports/ReportsWorkspace.tsx";
+import CategoriesWorkspace from "./features/categories/CategoriesWorkspace.tsx";
 import FeaturePlaceholder from "./components/common/FeaturePlaceholder.tsx";
 import Icon from "./components/ui/Icon.tsx";
-import { initialAccounts, initialAssets, initialBills, initialBudgets, initialExpenseSplits, initialFamilyWorkspace, initialGoals, initialLoans, initialTransactions } from "./data/financeData.ts";
+import { initialAccounts, initialAssets, initialBills, initialBudgets, initialCategories, initialExpenseSplits, initialFamilyWorkspace, initialGoals, initialLoans, initialTransactions } from "./data/financeData.ts";
 import navItems from "./data/navigation.ts";
-import type { Account, AccountDraft, AccountTransferDraft, Asset, AssetDraft, AssetTransactionDraft, AssetValuationDraft, Bill, BillDraft, BillOccurrence, BillPaymentDraft, Budget, BudgetDraft, ExpenseSplitDraft, FamilyAccess, FamilyInvitationDraft, FamilyWorkspace as FamilyWorkspaceModel, Goal, GoalContribution, GoalDraft, Loan, LoanDraft, LoanPaymentDraft, SplitSettlementDraft, Transaction, UserRole } from "./types/finance.ts";
+import type { Account, AccountDraft, AccountTransferDraft, Asset, AssetDraft, AssetTransactionDraft, AssetValuationDraft, Bill, BillDraft, BillOccurrence, BillPaymentDraft, Budget, BudgetDraft, Category, CategoryDraft, ExpenseSplitDraft, FamilyAccess, FamilyInvitationDraft, FamilyWorkspace as FamilyWorkspaceModel, Goal, GoalContribution, GoalDraft, Loan, LoanDraft, LoanPaymentDraft, SplitSettlementDraft, Transaction, UserRole } from "./types/finance.ts";
 import { buildAccountTransferTransactions, reconcileAccount as reconcileAccountRecords, toggleAccountArchived, upsertAccount } from "./features/accounts/accountService.ts";
 import { upsertBudget } from "./features/budgets/budgetService.ts";
 import { appendGoalContribution, toggleGoalArchived, upsertGoal } from "./features/goals/goalService.ts";
@@ -28,6 +29,7 @@ import { appendAssetTransaction, appendAssetValuation, upsertAsset } from "./fea
 import { recordBillPayment, rescheduleBillOccurrence, skipBillOccurrence, upsertBill } from "./features/bills/billService.ts";
 import { inviteMember, resendInvitation, revokeInvitation, revokeMember, updateMemberAccess, updateWorkspaceSettings } from "./features/family/familyService.ts";
 import { addExpenseSplit, recordSplitSettlement } from "./features/expense-split/splitService.ts";
+import { renameCategoryLinks, selectAuthorizedCategoryTransactions, toggleCategoryArchived, upsertCategory } from "./features/categories/categoryService.ts";
 
 function App() {
   const [authenticated, setAuthenticated] = useState(() => {
@@ -41,6 +43,7 @@ function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions);
+  const [categoryRecords, setCategoryRecords] = useState<Category[]>(initialCategories);
   const [accounts, setAccounts] = useState<Account[]>(initialAccounts);
   const [budgets, setBudgets] = useState<Budget[]>(initialBudgets);
   const [goals, setGoals] = useState<Goal[]>(initialGoals);
@@ -54,6 +57,7 @@ function App() {
   const [role, setRole] = useState<UserRole>("Admin");
   const currentMemberId = role === "Admin" ? "member-alex" : role === "Member" ? "member-jamie" : "member-taylor";
   const monthLabel = useMemo(() => selectedMonth.split(" ")[0], [selectedMonth]);
+  const categoryVisibleTransactions = useMemo(() => selectAuthorizedCategoryTransactions(transactions, familyWorkspace.members.find((member) => member.id === currentMemberId)), [transactions, familyWorkspace.members, currentMemberId]);
 
   const announce = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2800); };
   const handleNav = (label: string) => { setActiveNav(label); setMobileNavOpen(false); };
@@ -114,6 +118,18 @@ function App() {
   const saveFamilySettings = (settings: FamilyWorkspaceModel["settings"]) => { setFamilyWorkspace((current) => updateWorkspaceSettings(current, settings)); };
   const saveExpenseSplit = (draft: ExpenseSplitDraft) => { setExpenseSplits((current) => addExpenseSplit(current, draft)); };
   const saveSplitSettlement = (splitId: string, draft: SplitSettlementDraft) => { setExpenseSplits((current) => recordSplitSettlement(current, splitId, draft)); };
+  const saveCategory = (draft: CategoryDraft, existingId?: string) => {
+    const existing = existingId ? categoryRecords.find((category) => category.id === existingId) : undefined;
+    try {
+      setCategoryRecords((current) => upsertCategory(current, draft, existingId));
+      if (existing && existing.name !== draft.name.trim()) setTransactions((current) => renameCategoryLinks(current, existing.name, draft.name.trim()));
+      announce(existingId ? "Category updated and linked history preserved" : "Category added to the library");
+    } catch (error) {
+      announce(error instanceof Error ? error.message : "Category could not be saved");
+    }
+  };
+  const archiveCategory = (category: Category) => { setCategoryRecords((current) => toggleCategoryArchived(current, category.id)); };
+  const activeCategoryOptions = useMemo(() => categoryRecords.filter((category) => !category.archived), [categoryRecords]);
 
   if (!authenticated) return <AuthFlow onAuthenticated={() => setAuthenticated(true)} />;
 
@@ -139,11 +155,13 @@ function App() {
                   ? <InvestmentWorkspace assets={assets} accounts={accounts} onSaveAsset={saveAsset} onValuation={saveAssetValuation} onTransaction={saveAssetTransaction} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
                 : activeNav === "Annual reports"
                   ? <ReportsWorkspace transactions={transactions} budgets={budgets} goals={goals} members={familyWorkspace.members} currentRole={role} currentMemberId={currentMemberId} currency={familyWorkspace.settings.currency} announce={announce} />
+                  : activeNav === "Categories"
+                    ? <CategoriesWorkspace categories={categoryRecords} transactions={categoryVisibleTransactions} onSaveCategory={saveCategory} onArchiveCategory={archiveCategory} announce={announce} canMutate={role !== "Viewer"} />
                   : activeNav === "Net worth"
                     ? <NetWorthWorkspace announce={announce} canMutate={role !== "Viewer"} />
                     : <FeaturePlaceholder label={activeNav} role={role} announce={announce} />;
 
-  return <><AppLayout activeNav={activeNav} navItems={navItems} role={role} theme={theme} sidebarCollapsed={sidebarCollapsed} mobileNavOpen={mobileNavOpen} onNavigate={handleNav} onToggleSidebar={() => setSidebarCollapsed((value) => !value)} onToggleMobileNav={setMobileNavOpen} onQuickAdd={() => setShowModal(true)} canMutate={role !== "Viewer"} onToggleTheme={() => setTheme((value) => value === "light" ? "dark" : "light")} onRoleChange={setRole} announce={announce}>{content}</AppLayout>{showModal && role !== "Viewer" && <AddTransactionModal accounts={accounts} initialTransaction={editingTransaction} onClose={() => { setShowModal(false); setEditingTransaction(null); }} onAdd={saveTransaction} />}{toast && <div className="toast"><span className="toast-check"><Icon name="check" size={14} /></span>{toast}</div>}</>;
+  return <><AppLayout activeNav={activeNav} navItems={navItems} role={role} theme={theme} sidebarCollapsed={sidebarCollapsed} mobileNavOpen={mobileNavOpen} onNavigate={handleNav} onToggleSidebar={() => setSidebarCollapsed((value) => !value)} onToggleMobileNav={setMobileNavOpen} onQuickAdd={() => setShowModal(true)} canMutate={role !== "Viewer"} onToggleTheme={() => setTheme((value) => value === "light" ? "dark" : "light")} onRoleChange={setRole} announce={announce}>{content}</AppLayout>{showModal && role !== "Viewer" && <AddTransactionModal accounts={accounts} categories={activeCategoryOptions} initialTransaction={editingTransaction} onClose={() => { setShowModal(false); setEditingTransaction(null); }} onAdd={saveTransaction} />}{toast && <div className="toast"><span className="toast-check"><Icon name="check" size={14} /></span>{toast}</div>}</>;
 }
 
 export default App;

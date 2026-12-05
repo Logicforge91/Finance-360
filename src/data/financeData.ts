@@ -1,10 +1,28 @@
-import type { Account, Asset, Bill, Budget, ExpenseSplit, FamilyWorkspace, Goal, Loan, Transaction } from "../types/finance.ts";
+import type { Account, Asset, Bill, Budget, Category, ExpenseSplit, FamilyWorkspace, Goal, Loan, Transaction } from "../types/finance.ts";
 
 export const categories = [
   { label: "Home & utilities", amount: "₹1,940.00", percent: 36, color: "#f6a37e", icon: "home" },
   { label: "Food & dining", amount: "₹1,236.00", percent: 24, color: "#70c6b5", icon: "food" },
   { label: "Transport", amount: "₹820.00", percent: 16, color: "#9489e3", icon: "transport" },
   { label: "Lifestyle", amount: "₹690.00", percent: 13, color: "#f4cf70", icon: "sparkles" },
+];
+
+export const initialCategories: Category[] = [
+  { id: "cat-home-utilities", name: "Home & utilities", type: "expense", icon: "home", color: "#F59E0B", scope: "Family" },
+  { id: "cat-housing", name: "Housing", type: "expense", icon: "home", color: "#F97316", parentId: "cat-home-utilities", scope: "Family" },
+  { id: "cat-utilities", name: "Utilities", type: "expense", icon: "receipt", color: "#0F766E", parentId: "cat-home-utilities", scope: "Family" },
+  { id: "cat-food-dining", name: "Food & dining", type: "expense", icon: "food", color: "#14B8A6", scope: "Family" },
+  { id: "cat-groceries", name: "Groceries", type: "expense", icon: "food", color: "#0F766E", parentId: "cat-food-dining", scope: "Family" },
+  { id: "cat-transport", name: "Transport", type: "expense", icon: "transport", color: "#8B5CF6", scope: "Family" },
+  { id: "cat-entertainment", name: "Entertainment", type: "expense", icon: "play", color: "#EC4899", scope: "Family" },
+  { id: "cat-insurance", name: "Insurance", type: "expense", icon: "shield", color: "#2563EB", scope: "Family" },
+  { id: "cat-education", name: "Education", type: "expense", icon: "book", color: "#0369A1", scope: "Family" },
+  { id: "cat-subscriptions", name: "Subscriptions", type: "expense", icon: "play", color: "#BE185D", scope: "Family" },
+  { id: "cat-healthcare", name: "Healthcare", type: "expense", icon: "shield", color: "#DC2626", scope: "Family" },
+  { id: "cat-gifts", name: "Gifts", type: "expense", icon: "sparkles", color: "#D97706", scope: "Family" },
+  { id: "cat-other-expense", name: "Other", type: "expense", icon: "tag", color: "#64748B", scope: "Family" },
+  { id: "cat-salary", name: "Salary", type: "income", icon: "briefcase", color: "#16A34A", scope: "Family" },
+  { id: "cat-other-income", name: "Other income", type: "income", icon: "arrowUpRight", color: "#22C55E", scope: "Family" },
 ];
 
 export const initialTransactions: Transaction[] = [
