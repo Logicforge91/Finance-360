@@ -9,17 +9,20 @@ import AddTransactionModal from "./features/transactions/AddTransactionModal.tsx
 import TransactionWorkspace from "./features/transactions/TransactionWorkspace.tsx";
 import AccountWorkspace from "./features/accounts/AccountWorkspace.tsx";
 import BudgetWorkspace from "./features/budgets/BudgetWorkspace.tsx";
-import { categories, initialAccounts, initialBudgets, initialTransactions } from "./data/financeData.ts";
+import GoalWorkspace from "./features/goals/GoalWorkspace.tsx";
+import { categories, initialAccounts, initialBudgets, initialGoals, initialTransactions } from "./data/financeData.ts";
 import navItems from "./data/navigation.ts";
 import { cn } from "./utils/classNames.ts";
-import type { Account, AccountDraft, AccountTransferDraft, Budget, BudgetDraft, Transaction, UserRole } from "./types/finance.ts";
+import type { Account, AccountDraft, AccountTransferDraft, Budget, BudgetDraft, Goal, GoalContribution, GoalDraft, Transaction, UserRole } from "./types/finance.ts";
 import { serverEnforcementNotice } from "./services/accessControl.ts";
 import AuthFlow from "./features/auth/AuthFlow.tsx";
 import { formatCurrency } from "./utils/formatCurrency.ts";
+import { buildImportedTransactionRecords, buildTransactionRecords, deleteTransactionRecords, updateTransactionRecords } from "./features/transactions/transactionService.ts";
+import { buildAccountTransferTransactions, reconcileAccount as reconcileAccountRecords, toggleAccountArchived, upsertAccount } from "./features/accounts/accountService.ts";
+import { upsertBudget } from "./features/budgets/budgetService.ts";
+import { appendGoalContribution, toggleGoalArchived, upsertGoal } from "./features/goals/goalService.ts";
+import { selectDashboardTotals, selectDashboardTransactions } from "./features/dashboard/dashboardSelectors.ts";
 
-function parseTransactionAmount(amount: string) {
-  return Number(amount.replace(/[^\d.-]/g, "")) || 0;
-}
 function App() {
   const [authenticated, setAuthenticated] = useState(() => {
     try { return sessionStorage.getItem("finance360-authenticated") === "true"; } catch { return false; }
@@ -33,6 +36,7 @@ function App() {
   const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions);
   const [accounts, setAccounts] = useState<Account[]>(initialAccounts);
   const [budgets, setBudgets] = useState<Budget[]>(initialBudgets);
+  const [goals, setGoals] = useState<Goal[]>(initialGoals);
   const [toast, setToast] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [role, setRole] = useState<UserRole>("Admin");
@@ -40,99 +44,60 @@ function App() {
   const monthLabel = useMemo(() => selectedMonth.split(" ")[0], [selectedMonth]);
   const announce = function (message) { setToast(message); window.setTimeout(() => setToast(""), 2800); };
   const handleNav = function (label) { setActiveNav(label); setMobileNavOpen(false); };
-  const makeTransactionId = function () { return "txn-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8); };
-  const makeAccountId = function () { return "acct-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8); };
-  const makeBudgetId = function () { return "budget-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8); };
   const addTransaction = function (draft) {
-    const formattedAmount = formatCurrency(draft.amount);
-    const base = { ...draft, member: "Alex Morgan", owner: "Alex Morgan", status: "posted", icon: draft.type === "transfer" ? "split" : draft.type === "income" || draft.type === "refund" ? "briefcase" : "receipt", color: draft.type === "income" || draft.type === "refund" ? "blue" : draft.type === "transfer" ? "purple" : "mint" };
-    const merchant = draft.description || draft.merchant || "Account transfer";
-    if (draft.type === "transfer") {
-      const outgoingId = makeTransactionId();
-      const incomingId = makeTransactionId();
-      const outgoing = { ...base, id: outgoingId, merchant, amount: "-" + formattedAmount, account: draft.account, destinationAccount: draft.destinationAccount, linkedTransactionId: incomingId };
-      const incoming = { ...base, id: incomingId, merchant, amount: "+" + formattedAmount, account: draft.destinationAccount, destinationAccount: draft.account, linkedTransactionId: outgoingId };
-      setTransactions((current) => [outgoing, incoming, ...current]);
-    } else {
-      const sign = draft.type === "income" || draft.type === "refund" ? "+" : "-";
-      setTransactions((current) => [{ ...base, id: makeTransactionId(), merchant, amount: sign + formattedAmount }, ...current]);
-    }
+    setTransactions((current) => [...buildTransactionRecords(draft), ...current]);
     setShowModal(false);
     setEditingTransaction(null);
     announce(draft.type === "transfer" ? "Linked transfer saved" : "Transaction added to your register");
   };
   const saveTransaction = function (draft) {
     if (!editingTransaction) return addTransaction(draft);
-    const sign = draft.type === "transfer" ? (editingTransaction.amount.trim().startsWith("+") ? "+" : "-") : draft.type === "income" || draft.type === "refund" ? "+" : "-";
-    const updated = { ...editingTransaction, ...draft, merchant: draft.description || editingTransaction.merchant, amount: sign + formatCurrency(draft.amount), status: "posted", linkedTransactionId: draft.type === "transfer" ? editingTransaction.linkedTransactionId : undefined };
-    setTransactions((current) => current.filter((transaction) => !(transaction.id === editingTransaction.linkedTransactionId && draft.type !== "transfer")).map((transaction) => {
-      if (transaction.id === editingTransaction.id) return updated;
-      if (draft.type === "transfer" && transaction.id === editingTransaction.linkedTransactionId) {
-        return { ...updated, id: transaction.id, account: draft.destinationAccount, destinationAccount: draft.account, amount: (sign === "+" ? "-" : "+") + formatCurrency(draft.amount), linkedTransactionId: editingTransaction.id };
-      }
-      return transaction;
-    }));
+    setTransactions((current) => updateTransactionRecords(current, editingTransaction, draft));
     setShowModal(false);
     setEditingTransaction(null);
     announce("Transaction updated");
   };
   const deleteTransaction = function (transaction) {
     if (!window.confirm("Delete this transaction? This cannot be undone.")) return;
-    const linkedIds = [transaction.id, transaction.linkedTransactionId].filter(Boolean);
-    setTransactions((current) => current.filter((record) => !linkedIds.includes(record.id)));
+    setTransactions((current) => deleteTransactionRecords(current, transaction));
     announce(transaction.linkedTransactionId ? "Linked transfer deleted" : "Transaction deleted");
   };
   const importTransactions = function (rows) {
-    const imported = rows.flatMap((row) => {
-      const formattedAmount = formatCurrency(row.amount);
-      const merchant = row.merchant || row.description || "Imported transaction";
-      const base = { ...row, merchant, member: "Alex Morgan", owner: row.owner || "Alex Morgan", status: "posted", icon: row.type === "transfer" ? "split" : row.type === "income" || row.type === "refund" ? "briefcase" : "receipt", color: row.type === "income" || row.type === "refund" ? "blue" : row.type === "transfer" ? "purple" : "mint" };
-      if (row.type === "transfer") {
-        const outgoingId = makeTransactionId();
-        const incomingId = makeTransactionId();
-        return [{ ...base, id: outgoingId, amount: "-" + formattedAmount, account: row.account, destinationAccount: row.destinationAccount, linkedTransactionId: incomingId }, { ...base, id: incomingId, amount: "+" + formattedAmount, account: row.destinationAccount, destinationAccount: row.account, linkedTransactionId: outgoingId }];
-      }
-      const sign = row.type === "income" || row.type === "refund" ? "+" : "-";
-      return [{ ...base, id: makeTransactionId(), amount: sign + formattedAmount }];
-    });
+    const imported = buildImportedTransactionRecords(rows);
     setTransactions((current) => [...imported, ...current]);
     announce(imported.length + " transactions imported");
   };
   const saveAccount = function (draft: AccountDraft, existingId?: string) {
-    if (existingId) {
-      setAccounts((current) => current.map((account) => account.id === existingId ? { ...account, ...draft } : account));
-      announce("Account details updated");
-    } else {
-      setAccounts((current) => [{ ...draft, id: makeAccountId(), archived: false }, ...current]);
-      announce("Account added to your workspace");
-    }
+    setAccounts((current) => upsertAccount(current, draft, existingId));
+    announce(existingId ? "Account details updated" : "Account added to your workspace");
   };
   const archiveAccount = function (account: Account) {
     if (!account.archived && !window.confirm("Archive this account? Its linked transaction history will stay available.")) return;
-    setAccounts((current) => current.map((record) => record.id === account.id ? { ...record, archived: !record.archived } : record));
+    setAccounts((current) => toggleAccountArchived(current, account.id));
     announce(account.archived ? "Account restored" : "Account archived; history preserved");
   };
   const reconcileAccount = function (account: Account, statementBalance: number) {
-    setAccounts((current) => current.map((record) => record.id === account.id ? { ...record, reconciledBalance: statementBalance, lastReconciledAt: "Just now" } : record));
+    setAccounts((current) => reconcileAccountRecords(current, account.id, statementBalance));
   };
   const transferBetweenAccounts = function (draft: AccountTransferDraft) {
-    const formattedAmount = formatCurrency(draft.amount);
-    const outgoingId = makeTransactionId();
-    const incomingId = makeTransactionId();
-    const base = { merchant: draft.description || "Account transfer", category: "Transfer", date: draft.date, type: "transfer" as const, icon: "split", color: "purple", member: "Alex Morgan", owner: "Alex Morgan", visibility: "shared" as const, status: "posted" as const, description: draft.description || "Account transfer" };
-    const outgoing: Transaction = { ...base, id: outgoingId, amount: "-" + formattedAmount, account: draft.sourceAccount, destinationAccount: draft.destinationAccount, linkedTransactionId: incomingId };
-    const incoming: Transaction = { ...base, id: incomingId, amount: "+" + formattedAmount, account: draft.destinationAccount, destinationAccount: draft.sourceAccount, linkedTransactionId: outgoingId };
-    setTransactions((current) => [outgoing, incoming, ...current]);
+    setTransactions((current) => [...buildAccountTransferTransactions(draft), ...current]);
     announce("Transfer posted as two linked ledger entries");
   };
   const saveBudget = function (draft: BudgetDraft, existingId?: string) {
-    if (existingId) {
-      setBudgets((current) => current.map((budget) => budget.id === existingId ? { ...budget, ...draft } : budget));
-      announce("Budget updated");
-    } else {
-      setBudgets((current) => [{ ...draft, id: makeBudgetId(), history: [] }, ...current]);
-      announce("Budget created");
-    }
+    setBudgets((current) => upsertBudget(current, draft, existingId));
+    announce(existingId ? "Budget updated" : "Budget created");
+  };
+  const saveGoal = function (draft: GoalDraft, existingId?: string) {
+    setGoals((current) => upsertGoal(current, draft, existingId));
+    announce(existingId ? "Savings goal updated" : "Savings goal created");
+  };
+  const addGoalContribution = function (goalId: string, contribution: Omit<GoalContribution, "id">) {
+    setGoals((current) => appendGoalContribution(current, goalId, contribution));
+  };
+  const archiveGoal = function (goal: Goal) {
+    if (!goal.archived && !window.confirm("Archive this completed goal? Its contribution history will stay available.")) return;
+    setGoals((current) => toggleGoalArchived(current, goal.id));
+    announce(goal.archived ? "Goal restored" : "Completed goal archived");
   };
 
   if (!authenticated) return <AuthFlow onAuthenticated={() => setAuthenticated(true)} />;
@@ -149,7 +114,7 @@ function App() {
     <main className="main-content">
       <header className="topbar"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileNavOpen(true)}><Icon name="menu" size={21} /></button><button className="workspace-switcher" onClick={() => announce("Workspace switcher opened")}><span className="workspace-avatar">FM</span><span><strong>Morgan family</strong><small>Personal workspace</small></span><Icon name="chevron" size={14} /></button><div className="breadcrumb"><span>Family workspace</span><Icon name="chevronRight" size={14} /><strong>{activeNav}</strong></div><div className="topbar-actions"><label className="global-search"><Icon name="search" size={17} /><span className="sr-only">Search your family finances</span><input aria-label="Search your family finances" placeholder="Search family finances" onKeyDown={(event) => { if (event.key === "Enter") announce("Search is ready for your transactions"); }} /></label><button className="quick-add-header" onClick={() => setShowModal(true)}><Icon name="plus" size={16} /> <span>Quick add</span></button><button className="icon-button theme-button" aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"} onClick={() => setTheme(theme === "light" ? "dark" : "light")}><Icon name={theme === "light" ? "moon" : "sun"} size={18} /></button><button className="icon-button notification-button" aria-label="Notifications" onClick={() => announce("You have 3 new notifications")}><Icon name="bell" size={19} /><i /></button><div className="topbar-divider" /><label className="role-switcher"><span className="sr-only">Preview role</span><select value={role} onChange={(event) => setRole(event.target.value as UserRole)} aria-label="Preview workspace role"><option>Admin</option><option>Member</option><option>Viewer</option></select></label><button className="topbar-profile" onClick={() => announce("Profile menu opened")}><div className="avatar">AM</div><span className="profile-label"><strong>Alex Morgan</strong><small>{role}</small></span><Icon name="chevron" size={14} /></button></div></header>
       <div className="content-wrap">
-        {activeNav === "Dashboard" ? <Dashboard monthLabel={monthLabel} period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={transactions} onNavigate={handleNav} announce={announce} /> : activeNav === "Transactions" ? <TransactionWorkspace transactions={transactions} onCreate={() => { setEditingTransaction(null); setShowModal(true); }} onEdit={(transaction) => { setEditingTransaction(transaction); setShowModal(true); }} onDelete={deleteTransaction} onImport={importTransactions} announce={announce} /> : activeNav === "Accounts" ? <AccountWorkspace accounts={accounts} transactions={transactions} onSaveAccount={saveAccount} onArchive={archiveAccount} onReconcile={reconcileAccount} onTransfer={transferBetweenAccounts} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} /> : activeNav === "Budgets" ? <BudgetWorkspace budgets={budgets} transactions={transactions} onSaveBudget={saveBudget} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} /> : activeNav === "Financial calendar" ? <CalendarView monthLabel={monthLabel} announce={announce} /> : activeNav === "Debt management" ? <DebtView announce={announce} /> : activeNav === "Annual reports" ? <ReportsView announce={announce} /> : activeNav === "Net worth" ? <NetWorthView announce={announce} /> : <FeatureView label={activeNav} role={role} announce={announce} />}
+        {activeNav === "Dashboard" ? <Dashboard monthLabel={monthLabel} period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={transactions} onNavigate={handleNav} announce={announce} /> : activeNav === "Transactions" ? <TransactionWorkspace transactions={transactions} onCreate={() => { setEditingTransaction(null); setShowModal(true); }} onEdit={(transaction) => { setEditingTransaction(transaction); setShowModal(true); }} onDelete={deleteTransaction} onImport={importTransactions} announce={announce} /> : activeNav === "Accounts" ? <AccountWorkspace accounts={accounts} transactions={transactions} onSaveAccount={saveAccount} onArchive={archiveAccount} onReconcile={reconcileAccount} onTransfer={transferBetweenAccounts} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} /> : activeNav === "Budgets" ? <BudgetWorkspace budgets={budgets} transactions={transactions} onSaveBudget={saveBudget} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} /> : activeNav === "Goals" ? <GoalWorkspace goals={goals} accounts={accounts} onSaveGoal={saveGoal} onContribution={addGoalContribution} onArchive={archiveGoal} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} /> : activeNav === "Financial calendar" ? <CalendarView monthLabel={monthLabel} announce={announce} /> : activeNav === "Debt management" ? <DebtView announce={announce} /> : activeNav === "Annual reports" ? <ReportsView announce={announce} /> : activeNav === "Net worth" ? <NetWorthView announce={announce} /> : <FeatureView label={activeNav} role={role} announce={announce} />}
       </div>
     </main>
     {showModal && <AddTransactionModal accounts={accounts} initialTransaction={editingTransaction} onClose={() => { setShowModal(false); setEditingTransaction(null); }} onAdd={saveTransaction} />}
@@ -174,17 +139,8 @@ function Dashboard({ monthLabel, period, setPeriod, selectedMonth, setSelectedMo
   const [balancesVisible, setBalancesVisible] = useState(true);
   const memberOptions: string[] = ["Everyone", ...Array.from(new Set(transactions.map((transaction) => transaction.member).filter(Boolean) as string[]))];
   const accountOptions: string[] = ["All accounts", ...Array.from(new Set(transactions.map((transaction) => transaction.account).filter(Boolean) as string[]))];
-  const filteredTransactions = transactions.filter((transaction) => {
-    const memberMatches = memberFilter === "Everyone" || transaction.member === memberFilter;
-    const accountMatches = accountFilter === "All accounts" || transaction.account === accountFilter;
-    const viewMatches = viewFilter === "Shared view" ? transaction.visibility !== "private" : transaction.visibility === "private";
-    return memberMatches && accountMatches && viewMatches;
-  });
-  const income = filteredTransactions.filter((transaction) => transaction.type === "income").reduce((total, transaction) => total + Math.abs(parseTransactionAmount(transaction.amount)), 0);
-  const expenseTotal = filteredTransactions.filter((transaction) => transaction.type === "expense").reduce((total, transaction) => total + Math.abs(parseTransactionAmount(transaction.amount)), 0);
-  const refundTotal = filteredTransactions.filter((transaction) => transaction.type === "refund").reduce((total, transaction) => total + Math.abs(parseTransactionAmount(transaction.amount)), 0);
-  const expenses = Math.max(0, expenseTotal - refundTotal);
-  const surplus = income - expenses;
+  const filteredTransactions = selectDashboardTransactions(transactions, { member: memberFilter, account: accountFilter, view: viewFilter });
+  const { income, expenses, surplus } = selectDashboardTotals(filteredTransactions);
   const balance = 177190.83 + surplus;
   const debt = 72760;
   const assets = balance + debt;

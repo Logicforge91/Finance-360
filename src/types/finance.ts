@@ -81,6 +81,30 @@ export type BudgetHistory = {
 
 export type BudgetDraft = Omit<Budget, "id" | "history">;
 
+export type GoalContributionType = "earmark" | "deposit" | "withdrawal";
+export type Goal = {
+  id: string;
+  name: string;
+  target: number;
+  deadline: string;
+  icon: string;
+  owner: string;
+  visibility: "private" | "shared";
+  contributions: GoalContribution[];
+  archived?: boolean;
+};
+
+export type GoalContribution = {
+  id: string;
+  amount: number;
+  type: GoalContributionType;
+  date: string;
+  linkedAccount?: string;
+  notes?: string;
+};
+
+export type GoalDraft = Omit<Goal, "id" | "contributions" | "archived">;
+
 export type FinanceRoute = {
   label: string;
   path: string;

@@ -1,4 +1,4 @@
-import type { Account, Budget, Transaction } from "../types/finance.ts";
+import type { Account, Budget, Goal, Transaction } from "../types/finance.ts";
 
 export const categories = [
   { label: "Home & utilities", amount: "₹1,940.00", percent: 36, color: "#f6a37e", icon: "home" },
@@ -27,6 +27,12 @@ export const initialBudgets: Budget[] = [
   { id: "budget-household-essentials", name: "Household essentials", period: "November 2024", scope: "Family", allocations: [{ id: "alloc-groceries", category: "Groceries", limit: 6000, alertPercentage: 80 }, { id: "alloc-transport", category: "Transport", limit: 3000, alertPercentage: 85 }, { id: "alloc-housing", category: "Housing", limit: 15000, alertPercentage: 80 }], history: [{ period: "October 2024", allocated: 23500, spent: 18420 }, { period: "September 2024", allocated: 23500, spent: 20110 }] },
   { id: "budget-personal-guardrails", name: "Personal guardrails", period: "November 2024", scope: "Alex Morgan", allocations: [{ id: "alloc-entertainment", category: "Entertainment", limit: 2500, alertPercentage: 75 }, { id: "alloc-dining", category: "Food & dining", limit: 8000, alertPercentage: 80 }], history: [{ period: "October 2024", allocated: 9500, spent: 8220 }, { period: "September 2024", allocated: 9500, spent: 9010 }] },
   { id: "budget-zero-example", name: "New category plan", period: "December 2024", scope: "Family", allocations: [{ id: "alloc-gifts", category: "Gifts", limit: 0, alertPercentage: 80 }], history: [] },
+];
+
+export const initialGoals: Goal[] = [
+  { id: "goal-emergency-fund", name: "Emergency fund", target: 120000, deadline: "2027-06-30", icon: "shield", owner: "Family", visibility: "shared", contributions: [{ id: "goal-contribution-1", amount: 48000, type: "earmark", date: "2026-08-05", linkedAccount: "Main checking", notes: "Initial safety buffer" }, { id: "goal-contribution-2", amount: 36000, type: "deposit", date: "2026-10-01", linkedAccount: "Main checking", notes: "Monthly deposit" }] },
+  { id: "goal-family-trip", name: "Family trip", target: 80000, deadline: "2027-03-15", icon: "sparkles", owner: "Family", visibility: "shared", contributions: [{ id: "goal-contribution-3", amount: 32000, type: "earmark", date: "2026-07-12", linkedAccount: "Cash wallet", notes: "Travel fund earmark" }, { id: "goal-contribution-4", amount: 12000, type: "deposit", date: "2026-09-15", linkedAccount: "Main checking", notes: "September contribution" }] },
+  { id: "goal-school-fund", name: "School fund", target: 30000, deadline: "2026-12-31", icon: "book", owner: "Alex Morgan", visibility: "shared", contributions: [{ id: "goal-contribution-5", amount: 30000, type: "deposit", date: "2026-11-01", linkedAccount: "Family card", notes: "Fully funded" }] },
 ];
 
 export const familyMembers = [
