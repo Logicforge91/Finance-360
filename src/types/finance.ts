@@ -12,6 +12,114 @@ export type FamilyMember = {
   state: string;
 };
 
+export type FamilyMemberStatus = "active" | "revoked";
+export type InvitationStatus = "accepted" | "pending" | "expired" | "revoked";
+
+export type FamilyAccess = {
+  viewSharedRecords: boolean;
+  manageSharedRecords: boolean;
+  viewReports: boolean;
+  manageOwnRecords: boolean;
+};
+
+export type WorkspaceMember = {
+  id: string;
+  name: string;
+  email: string;
+  initials: string;
+  tone: string;
+  role: UserRole;
+  status: FamilyMemberStatus;
+  invitationStatus: InvitationStatus;
+  isOwner?: boolean;
+  access: FamilyAccess;
+  joinedAt?: string;
+  lastActiveAt?: string;
+};
+
+export type WorkspaceInvitation = {
+  id: string;
+  email: string;
+  role: UserRole;
+  access: FamilyAccess;
+  invitedAt: string;
+  expiresAt: string;
+  status: Exclude<InvitationStatus, "accepted">;
+};
+
+export type FamilyWorkspaceSettings = {
+  familyName: string;
+  currency: string;
+  dateFormat: string;
+  defaultVisibility: "private" | "shared";
+  ownerId: string;
+};
+
+export type FamilyWorkspace = {
+  id: string;
+  settings: FamilyWorkspaceSettings;
+  members: WorkspaceMember[];
+  invitations: WorkspaceInvitation[];
+};
+
+export type FamilyInvitationDraft = {
+  email: string;
+  role: UserRole;
+  access: FamilyAccess;
+};
+
+export type SplitMethod = "equal" | "percentage" | "exact";
+export type SplitSettlementStatus = "unsettled" | "partial" | "settled";
+
+export type SplitAllocationInput = {
+  participantId: string;
+  percentageBasisPoints?: number;
+  amountPaise?: number;
+};
+
+export type SplitShare = {
+  participantId: string;
+  amountPaise: number;
+  percentageBasisPoints?: number;
+};
+
+export type SplitSettlement = {
+  id: string;
+  fromParticipantId: string;
+  toParticipantId: string;
+  amountPaise: number;
+  date: string;
+  notes?: string;
+};
+
+export type ExpenseSplit = {
+  id: string;
+  expense: string;
+  amountPaise: number;
+  date: string;
+  payerId: string;
+  participantIds: string[];
+  method: SplitMethod;
+  shares: SplitShare[];
+  visibility: "private" | "shared";
+  notes?: string;
+  settlements: SplitSettlement[];
+};
+
+export type ExpenseSplitDraft = {
+  expense: string;
+  amountPaise: number;
+  date: string;
+  payerId: string;
+  participantIds: string[];
+  method: SplitMethod;
+  allocations: SplitAllocationInput[];
+  visibility: "private" | "shared";
+  notes?: string;
+};
+
+export type SplitSettlementDraft = Omit<SplitSettlement, "id" | "toParticipantId">;
+
 export type Transaction = {
   merchant: string;
   category: string;

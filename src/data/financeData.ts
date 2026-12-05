@@ -1,4 +1,4 @@
-import type { Account, Asset, Bill, Budget, Goal, Loan, Transaction } from "../types/finance.ts";
+import type { Account, Asset, Bill, Budget, ExpenseSplit, FamilyWorkspace, Goal, Loan, Transaction } from "../types/finance.ts";
 
 export const categories = [
   { label: "Home & utilities", amount: "₹1,940.00", percent: 36, color: "#f6a37e", icon: "home" },
@@ -56,6 +56,26 @@ export const initialAssets: Asset[] = [
   { id: "asset-family-fd", assetType: "Fixed deposit", name: "Family reserve FD", owner: "Family", purchaseDate: "2025-08-20", cost: 200000, valuationDate: "2026-11-20", currentValue: 215500, maturityDate: "2027-08-20", visibility: "shared", valuations: [{ id: "valuation-fd-1", date: "2026-11-20", value: 215500, source: "manual", notes: "Bank certificate" }], transactions: [{ id: "asset-txn-fd-1", date: "2025-08-20", type: "purchase", amount: 200000, notes: "12-month fixed deposit" }, { id: "asset-txn-fd-2", date: "2026-08-20", type: "income", amount: 15500, notes: "Accrued interest" }] },
   { id: "asset-gold-coins", assetType: "Gold", name: "Family gold coins", owner: "Jamie Morgan", purchaseDate: "2023-10-05", cost: 120000, units: 40, valuationDate: "2026-12-03", currentValue: 141000, visibility: "shared", valuations: [{ id: "valuation-gold-1", date: "2026-12-03", value: 141000, source: "manual", notes: "Manual family estimate" }], transactions: [{ id: "asset-txn-gold-1", date: "2023-10-05", type: "purchase", amount: 120000, units: 40, notes: "Coins" }] },
   { id: "asset-family-home", assetType: "Real estate", name: "Family home", owner: "Family", purchaseDate: "2021-05-12", cost: 6500000, visibility: "shared", valuations: [], transactions: [{ id: "asset-txn-home-1", date: "2021-05-12", type: "purchase", amount: 6500000, notes: "Purchase price" }] },
+];
+
+export const initialFamilyWorkspace: FamilyWorkspace = {
+  id: "workspace-morgan-family",
+  settings: { familyName: "Morgan family", currency: "INR", dateFormat: "DD/MM/YYYY", defaultVisibility: "private", ownerId: "member-alex" },
+  members: [
+    { id: "member-alex", name: "Alex Morgan", email: "alex@morgan.family", initials: "AM", tone: "orange", role: "Admin", status: "active", invitationStatus: "accepted", isOwner: true, access: { viewSharedRecords: true, manageSharedRecords: true, viewReports: true, manageOwnRecords: true }, joinedAt: "2024-01-01", lastActiveAt: "Today" },
+    { id: "member-jamie", name: "Jamie Morgan", email: "jamie@morgan.family", initials: "JM", tone: "purple", role: "Member", status: "active", invitationStatus: "accepted", access: { viewSharedRecords: true, manageSharedRecords: false, viewReports: true, manageOwnRecords: true }, joinedAt: "2024-01-04", lastActiveAt: "Yesterday" },
+    { id: "member-taylor", name: "Taylor Morgan", email: "taylor@morgan.family", initials: "TM", tone: "blue", role: "Viewer", status: "active", invitationStatus: "accepted", access: { viewSharedRecords: true, manageSharedRecords: false, viewReports: true, manageOwnRecords: false }, joinedAt: "2025-09-12", lastActiveAt: "3 days ago" },
+  ],
+  invitations: [
+    { id: "invite-sam", email: "sam@morgan.family", role: "Member", access: { viewSharedRecords: true, manageSharedRecords: false, viewReports: true, manageOwnRecords: true }, invitedAt: "2026-12-02", expiresAt: "2026-12-09", status: "pending" },
+    { id: "invite-expired", email: "helper@example.com", role: "Viewer", access: { viewSharedRecords: true, manageSharedRecords: false, viewReports: true, manageOwnRecords: false }, invitedAt: "2026-11-10", expiresAt: "2026-11-17", status: "expired" },
+  ],
+};
+
+export const initialExpenseSplits: ExpenseSplit[] = [
+  { id: "split-family-dinner", expense: "Family dinner", amountPaise: 450000, date: "2026-12-03", payerId: "member-alex", participantIds: ["member-alex", "member-jamie", "member-taylor"], method: "equal", shares: [{ participantId: "member-alex", amountPaise: 150000 }, { participantId: "member-jamie", amountPaise: 150000 }, { participantId: "member-taylor", amountPaise: 150000 }], visibility: "shared", notes: "Dinner after the school event", settlements: [] },
+  { id: "split-groceries", expense: "Weekend groceries", amountPaise: 325000, date: "2026-11-29", payerId: "member-jamie", participantIds: ["member-alex", "member-jamie"], method: "exact", shares: [{ participantId: "member-alex", amountPaise: 200000 }, { participantId: "member-jamie", amountPaise: 125000 }], visibility: "shared", settlements: [{ id: "split-settlement-groceries-1", fromParticipantId: "member-alex", toParticipantId: "member-jamie", amountPaise: 100000, date: "2026-12-01", notes: "Partial reimbursement" }] },
+  { id: "split-school", expense: "School supplies", amountPaise: 120000, date: "2026-11-24", payerId: "member-alex", participantIds: ["member-alex", "member-taylor"], method: "percentage", shares: [{ participantId: "member-alex", amountPaise: 60000, percentageBasisPoints: 5000 }, { participantId: "member-taylor", amountPaise: 60000, percentageBasisPoints: 5000 }], visibility: "private", notes: "Shared only with the participants", settlements: [] },
 ];
 
 export const familyMembers = [

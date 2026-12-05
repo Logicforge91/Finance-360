@@ -9,14 +9,16 @@ import AccountWorkspace from "./features/accounts/AccountWorkspace.tsx";
 import BudgetWorkspace from "./features/budgets/BudgetWorkspace.tsx";
 import GoalWorkspace from "./features/goals/GoalWorkspace.tsx";
 import BillsWorkspace from "./features/bills/BillsWorkspace.tsx";
+import FamilyWorkspace from "./features/family/FamilyWorkspace.tsx";
+import ExpenseSplitWorkspace from "./features/expense-split/ExpenseSplitWorkspace.tsx";
 import DebtWorkspace from "./features/loans/DebtWorkspace.tsx";
 import InvestmentWorkspace from "./features/investments/InvestmentWorkspace.tsx";
 import ReportsWorkspace from "./features/reports/ReportsWorkspace.tsx";
 import FeaturePlaceholder from "./components/common/FeaturePlaceholder.tsx";
 import Icon from "./components/ui/Icon.tsx";
-import { initialAccounts, initialAssets, initialBills, initialBudgets, initialGoals, initialLoans, initialTransactions } from "./data/financeData.ts";
+import { initialAccounts, initialAssets, initialBills, initialBudgets, initialExpenseSplits, initialFamilyWorkspace, initialGoals, initialLoans, initialTransactions } from "./data/financeData.ts";
 import navItems from "./data/navigation.ts";
-import type { Account, AccountDraft, AccountTransferDraft, Asset, AssetDraft, AssetTransactionDraft, AssetValuationDraft, Bill, BillDraft, BillOccurrence, BillPaymentDraft, Budget, BudgetDraft, Goal, GoalContribution, GoalDraft, Loan, LoanDraft, LoanPaymentDraft, Transaction, UserRole } from "./types/finance.ts";
+import type { Account, AccountDraft, AccountTransferDraft, Asset, AssetDraft, AssetTransactionDraft, AssetValuationDraft, Bill, BillDraft, BillOccurrence, BillPaymentDraft, Budget, BudgetDraft, ExpenseSplitDraft, FamilyAccess, FamilyInvitationDraft, FamilyWorkspace as FamilyWorkspaceModel, Goal, GoalContribution, GoalDraft, Loan, LoanDraft, LoanPaymentDraft, SplitSettlementDraft, Transaction, UserRole } from "./types/finance.ts";
 import { buildAccountTransferTransactions, reconcileAccount as reconcileAccountRecords, toggleAccountArchived, upsertAccount } from "./features/accounts/accountService.ts";
 import { upsertBudget } from "./features/budgets/budgetService.ts";
 import { appendGoalContribution, toggleGoalArchived, upsertGoal } from "./features/goals/goalService.ts";
@@ -24,6 +26,8 @@ import { buildImportedTransactionRecords, buildTransactionRecords, deleteTransac
 import { correctLoanPayment, recordLoanPayment, upsertLoan } from "./features/loans/loanService.ts";
 import { appendAssetTransaction, appendAssetValuation, upsertAsset } from "./features/investments/assetService.ts";
 import { recordBillPayment, rescheduleBillOccurrence, skipBillOccurrence, upsertBill } from "./features/bills/billService.ts";
+import { inviteMember, resendInvitation, revokeInvitation, revokeMember, updateMemberAccess, updateWorkspaceSettings } from "./features/family/familyService.ts";
+import { addExpenseSplit, recordSplitSettlement } from "./features/expense-split/splitService.ts";
 
 function App() {
   const [authenticated, setAuthenticated] = useState(() => {
@@ -43,9 +47,12 @@ function App() {
   const [loans, setLoans] = useState<Loan[]>(initialLoans);
   const [assets, setAssets] = useState<Asset[]>(initialAssets);
   const [bills, setBills] = useState<Bill[]>(initialBills);
+  const [expenseSplits, setExpenseSplits] = useState(initialExpenseSplits);
+  const [familyWorkspace, setFamilyWorkspace] = useState<FamilyWorkspaceModel>(initialFamilyWorkspace);
   const [toast, setToast] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [role, setRole] = useState<UserRole>("Admin");
+  const currentMemberId = role === "Admin" ? "member-alex" : role === "Member" ? "member-jamie" : "member-taylor";
   const monthLabel = useMemo(() => selectedMonth.split(" ")[0], [selectedMonth]);
 
   const announce = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2800); };
@@ -99,6 +106,14 @@ function App() {
   };
   const rescheduleBill = (occurrence: BillOccurrence, date: string, notes?: string) => { setBills((current) => rescheduleBillOccurrence(current, occurrence, date, notes)); };
   const skipBill = (occurrence: BillOccurrence, notes?: string) => { setBills((current) => skipBillOccurrence(current, occurrence, notes)); };
+  const inviteFamilyMember = (draft: FamilyInvitationDraft) => { setFamilyWorkspace((current) => inviteMember(current, draft)); };
+  const resendFamilyInvitation = (invitationId: string) => { setFamilyWorkspace((current) => resendInvitation(current, invitationId)); };
+  const revokeFamilyInvitation = (invitationId: string) => { setFamilyWorkspace((current) => revokeInvitation(current, invitationId)); };
+  const updateFamilyMember = (memberId: string, memberRole: UserRole, access: FamilyAccess) => { setFamilyWorkspace((current) => updateMemberAccess(current, memberId, memberRole, access)); };
+  const removeFamilyMember = (memberId: string) => { setFamilyWorkspace((current) => revokeMember(current, memberId)); };
+  const saveFamilySettings = (settings: FamilyWorkspaceModel["settings"]) => { setFamilyWorkspace((current) => updateWorkspaceSettings(current, settings)); };
+  const saveExpenseSplit = (draft: ExpenseSplitDraft) => { setExpenseSplits((current) => addExpenseSplit(current, draft)); };
+  const saveSplitSettlement = (splitId: string, draft: SplitSettlementDraft) => { setExpenseSplits((current) => recordSplitSettlement(current, splitId, draft)); };
 
   if (!authenticated) return <AuthFlow onAuthenticated={() => setAuthenticated(true)} />;
 
@@ -110,8 +125,12 @@ function App() {
         ? <AccountWorkspace accounts={accounts} transactions={transactions} onSaveAccount={saveAccount} onArchive={archiveAccount} onReconcile={reconcileAccount} onTransfer={transferBetweenAccounts} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
         : activeNav === "Budgets"
           ? <BudgetWorkspace budgets={budgets} transactions={transactions} onSaveBudget={saveBudget} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
-          : activeNav === "Goals"
-            ? <GoalWorkspace goals={goals} accounts={accounts} onSaveGoal={saveGoal} onContribution={addGoalContribution} onArchive={archiveGoal} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
+            : activeNav === "Goals"
+              ? <GoalWorkspace goals={goals} accounts={accounts} onSaveGoal={saveGoal} onContribution={addGoalContribution} onArchive={archiveGoal} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
+            : activeNav === "Family"
+              ? <FamilyWorkspace workspace={familyWorkspace} currentRole={role} onInvite={inviteFamilyMember} onResendInvitation={resendFamilyInvitation} onRevokeInvitation={revokeFamilyInvitation} onUpdateMember={updateFamilyMember} onRemoveMember={removeFamilyMember} onSaveSettings={saveFamilySettings} announce={announce} />
+            : activeNav === "Splits"
+              ? <ExpenseSplitWorkspace splits={expenseSplits} members={familyWorkspace.members} currentRole={role} currentMemberId={currentMemberId} onCreate={saveExpenseSplit} onSettle={saveSplitSettlement} announce={announce} />
             : activeNav === "Bills"
               ? <BillsWorkspace bills={bills} accounts={accounts} onSaveBill={saveBill} onPayment={saveBillPayment} onReschedule={rescheduleBill} onSkip={skipBill} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
               : activeNav === "Debt management"
@@ -119,7 +138,7 @@ function App() {
                 : activeNav === "Investments"
                   ? <InvestmentWorkspace assets={assets} accounts={accounts} onSaveAsset={saveAsset} onValuation={saveAssetValuation} onTransaction={saveAssetTransaction} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
                 : activeNav === "Annual reports"
-                  ? <ReportsWorkspace announce={announce} canMutate={role !== "Viewer"} />
+                  ? <ReportsWorkspace transactions={transactions} budgets={budgets} goals={goals} members={familyWorkspace.members} currentRole={role} currentMemberId={currentMemberId} currency={familyWorkspace.settings.currency} announce={announce} />
                   : activeNav === "Net worth"
                     ? <NetWorthWorkspace announce={announce} canMutate={role !== "Viewer"} />
                     : <FeaturePlaceholder label={activeNav} role={role} announce={announce} />;
