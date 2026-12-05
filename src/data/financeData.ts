@@ -1,0 +1,20 @@
+export const categories = [
+  { label: "Home & utilities", amount: "$1,940", percent: 36, color: "#f6a37e", icon: "home" },
+  { label: "Food & dining", amount: "$1,236", percent: 24, color: "#70c6b5", icon: "food" },
+  { label: "Transport", amount: "$820", percent: 16, color: "#9489e3", icon: "transport" },
+  { label: "Lifestyle", amount: "$690", percent: 13, color: "#f4cf70", icon: "sparkles" },
+];
+
+export const initialTransactions = [
+  { merchant: "Whole Foods Market", category: "Groceries", date: "Today, 9:42 AM", amount: "-$86.42", type: "expense", icon: "food", color: "mint" },
+  { merchant: "Acme Studio", category: "Salary", date: "Nov 28, 2024", amount: "+$4,280.00", type: "income", icon: "briefcase", color: "blue" },
+  { merchant: "Netflix", category: "Entertainment", date: "Nov 27, 2024", amount: "-$17.99", type: "expense", icon: "play", color: "red" },
+  { merchant: "Shell Gas Station", category: "Transport", date: "Nov 26, 2024", amount: "-$64.10", type: "expense", icon: "transport", color: "purple" },
+];
+
+export const familyMembers = [
+  { name: "Alex Morgan", role: "You · Owner", initials: "AM", tone: "orange", state: "All set" },
+  { name: "Jamie Morgan", role: "Partner", initials: "JM", tone: "purple", state: "2 tasks" },
+  { name: "Taylor Morgan", role: "Teen account", initials: "TM", tone: "blue", state: "On track" },
+  { name: "Sam Morgan", role: "Child savings", initials: "SM", tone: "mint", state: "Growing" },
+];
