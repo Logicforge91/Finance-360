@@ -19,6 +19,7 @@ function Icon({ name, size = 18, strokeWidth = 1.8 }) {
     arrowUp: <><path d="M12 19V5M6 11l6-6 6 6" /></>,
     arrowDown: <><path d="M12 5v14M18 13l-6 6-6-6" /></>,
     arrowUpRight: <><path d="M7 17 17 7M8 7h9v9" /></>,
+    arrowRight: <><path d="M5 12h14M13 6l6 6-6 6" /></>,
     more: <><circle cx="5" cy="12" r=".8" fill="currentColor" /><circle cx="12" cy="12" r=".8" fill="currentColor" /><circle cx="19" cy="12" r=".8" fill="currentColor" /></>,
     menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
     close: <><path d="m6 6 12 12M18 6 6 18" /></>,

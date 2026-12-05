@@ -1,4 +1,4 @@
-import type { Transaction } from "../types/finance.ts";
+import type { Account, Transaction } from "../types/finance.ts";
 
 export const categories = [
   { label: "Home & utilities", amount: "₹1,940.00", percent: 36, color: "#f6a37e", icon: "home" },
@@ -12,6 +12,15 @@ export const initialTransactions: Transaction[] = [
   { id: "txn-acme-studio", merchant: "Acme Studio", category: "Salary", date: "Nov 28, 2024", amount: "+₹4,280.00", type: "income", icon: "briefcase", color: "blue", member: "Alex Morgan", owner: "Alex Morgan", account: "Main checking", visibility: "shared", status: "posted", description: "November salary" },
   { id: "txn-netflix", merchant: "Netflix", category: "Entertainment", date: "Nov 27, 2024", amount: "-₹17.99", type: "expense", icon: "play", color: "red", member: "Alex Morgan", owner: "Alex Morgan", account: "Personal card", visibility: "private", status: "posted", description: "Monthly subscription" },
   { id: "txn-shell", merchant: "Shell Gas Station", category: "Transport", date: "Nov 26, 2024", amount: "-₹64.10", type: "expense", icon: "transport", color: "purple", member: "Jamie Morgan", owner: "Jamie Morgan", account: "Family card", visibility: "shared", status: "pending", description: "Fuel" },
+];
+
+export const initialAccounts: Account[] = [
+  { id: "acct-main-checking", name: "Main checking", type: "bank", openingBalance: 185000, openingDate: "2024-01-01", currency: "INR", owner: "Alex Morgan", visibility: "shared", lastFour: "4821", reconciledBalance: 189193.58, lastReconciledAt: "Nov 30, 2024" },
+  { id: "acct-family-card", name: "Family card", type: "joint", openingBalance: 32000, openingDate: "2024-01-01", currency: "INR", owner: "Jamie Morgan", visibility: "shared", lastFour: "7310", lastReconciledAt: "Nov 28, 2024" },
+  { id: "acct-personal-card", name: "Personal card", type: "credit_card", openingBalance: 12000, openingDate: "2024-01-01", currency: "INR", owner: "Alex Morgan", visibility: "private", lastFour: "1098", reconciledBalance: 12017.99, lastReconciledAt: "Nov 27, 2024" },
+  { id: "acct-cash-wallet", name: "Cash wallet", type: "wallet", openingBalance: 8600, openingDate: "2024-01-01", currency: "INR", owner: "Alex Morgan", visibility: "shared", lastFour: "", lastReconciledAt: "Nov 25, 2024" },
+  { id: "acct-emergency-cash", name: "Emergency cash", type: "cash", openingBalance: 25000, openingDate: "2024-04-15", currency: "INR", owner: "Alex Morgan", visibility: "shared", lastFour: "", lastReconciledAt: "Nov 20, 2024" },
+  { id: "acct-old-savings", name: "Old savings", type: "bank", openingBalance: 42000, openingDate: "2022-01-01", currency: "INR", owner: "Alex Morgan", visibility: "shared", lastFour: "2204", archived: true, lastReconciledAt: "Jun 30, 2024" },
 ];
 
 export const familyMembers = [

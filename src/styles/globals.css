@@ -310,3 +310,53 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .theme-dark .csv-dropzone { background: #123A3A; border-color: #2DD4BF; }
 .theme-dark .csv-dropzone strong { color: #F8FAFC; }
 @media (max-width: 760px) { .transaction-toolbar { display: grid; align-items: stretch; }.transaction-search { width: 100%; }.sort-control select { width: 100%; }.transaction-list-footer { align-items: flex-start; flex-direction: column; }.detail-grid { grid-template-columns: 1fr; gap: 12px; }.transaction-type-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Accounts and wallets MVP */
+.account-stats { margin-bottom: 16px; }
+.account-stats > div { min-width: 0; }
+.accounts-panel { padding-bottom: 14px; }
+.accounts-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.account-search { width: min(390px, 100%); }
+.accounts-filters { display: flex; align-items: flex-end; gap: 12px; }
+.archive-toggle { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.archive-toggle input { accent-color: var(--primary); }
+.account-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; padding-top: 16px; }
+.account-card { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-card); padding: 17px; background: #fff; cursor: pointer; transition: .18s ease; }
+.account-card:hover { border-color: #99F6E4; box-shadow: 0 8px 22px rgba(15,118,110,.09); transform: translateY(-2px); }
+.account-card-archived { opacity: .74; background: #F8FAFC; }
+.account-card-top { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.account-icon { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 9px; flex: 0 0 31px; }
+.account-icon-bank { background: #E0F2FE; color: #0369A1; }.account-icon-joint { background: #F1F5F9; color: #475569; }.account-icon-cash { background: #FEF3C7; color: #B45309; }.account-icon-wallet { background: #CCFBF1; color: #0F766E; }.account-icon-credit_card { background: #EDE9FE; color: #6D28D9; }
+.account-kind { color: var(--muted); font-size: 10px; font-weight: 700; }
+.archived-label { margin-left: auto; border-radius: 999px; background: #E2E8F0; color: #64748B; padding: 4px 7px; font-size: 9px; font-weight: 700; }
+.account-card h2 { margin: 16px 0 4px; color: var(--text); font: 700 15px 'Plus Jakarta Sans', sans-serif; }
+.account-card p { margin: 0; color: var(--muted); font-size: 10px; }
+.account-balance { display: block; margin-top: 21px; color: var(--text); font: 800 22px 'Plus Jakarta Sans', sans-serif; letter-spacing: -.7px; font-variant-numeric: tabular-nums; }
+.account-balance-label { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; }
+.account-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 18px; padding-top: 13px; border-top: 1px solid var(--border); }
+.reconcile-pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 5px 7px; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.reconcile-pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.reconcile-pill.good { color: #15803D; background: #DCFCE7; }.reconcile-pill.review { color: #B45309; background: #FEF3C7; }
+.masked-id { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.account-empty { min-height: 210px; }
+.account-detail-modal { width: min(100%, 700px); }
+.account-detail-balance { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; border: 1px solid #CCFBF1; border-radius: 12px; background: #F0FDFA; }
+.account-detail-balance > div { display: grid; gap: 5px; }
+.account-detail-balance span:first-child { color: var(--primary); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.account-detail-balance strong { color: var(--text); font: 800 28px 'Plus Jakarta Sans', sans-serif; letter-spacing: -.8px; }
+.account-detail-balance small { color: var(--muted); font-size: 10px; }
+.account-detail-grid { padding-bottom: 16px; }
+.reconciliation-panel { margin-top: 3px; padding: 16px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.reconciliation-values { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 14px; margin-top: 16px; }
+.reconciliation-values div { display: grid; gap: 5px; }.reconciliation-values span, .reconciliation-values small { color: var(--muted); font-size: 10px; }.reconciliation-values strong { color: var(--text); font-size: 13px; }.reconciliation-values small { align-self: end; }
+.reconcile-form { display: flex; align-items: flex-end; gap: 10px; margin-top: 14px; }.reconcile-form .transaction-form-field { flex: 1; margin: 0; }.reconcile-form .primary-button { min-height: 40px; }
+.account-history { padding-top: 18px; }.account-history .card-heading { margin-bottom: 11px; }.account-history-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 50px; border-top: 1px solid var(--border); }.account-history-row > span:nth-child(2) { display: grid; gap: 4px; min-width: 0; }.account-history-row strong { color: var(--text); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.account-history-row small { color: var(--muted); font-size: 10px; }.account-history-row > strong:last-child { font-size: 11px; }.account-history-empty { margin: 14px 0 0; color: var(--muted); font-size: 11px; }
+.account-detail-actions { align-items: center; }.account-readonly-note { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; }
+.account-form-modal { width: min(100%, 650px); }.account-transfer-modal { width: min(100%, 620px); }
+.account-security-note { display: flex; align-items: flex-start; gap: 7px; margin: -8px 0 18px; padding: 10px 11px; border: 1px solid #BAE6FD; border-radius: 8px; background: #F0F9FF; color: #0369A1; font-size: 10px; line-height: 1.45; }.account-security-note svg { flex: 0 0 auto; margin-top: 1px; }
+.account-form { display: grid; gap: 14px; }.account-form .transaction-form-field { margin: 0; }.account-type-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.account-type-option { display: grid; gap: 5px; min-width: 0; border: 1px solid var(--border); border-radius: 9px; background: #fff; padding: 10px 8px; text-align: left; color: var(--muted); }.account-type-option svg { color: var(--primary); }.account-type-option strong { color: var(--text); font-size: 10px; }.account-type-option small { font-size: 9px; line-height: 1.3; }.account-type-option.selected { border-color: var(--primary); background: #F0FDFA; box-shadow: 0 0 0 2px rgba(15,118,110,.1); }
+.transfer-summary { display: grid; grid-template-columns: 1fr 24px 1fr; align-items: center; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: #F8FAFC; }.transfer-summary > div { display: grid; gap: 5px; min-width: 0; }.transfer-summary > svg { justify-self: center; color: var(--primary); }.transfer-summary span { color: var(--muted); font-size: 10px; }.transfer-summary strong { color: var(--text); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.transfer-summary small { color: var(--muted); font-size: 9px; line-height: 1.4; }.transfer-summary-total { grid-column: 1 / -1; padding-top: 13px; margin-top: 4px; border-top: 1px solid var(--border); }.transfer-summary-total strong { color: var(--primary); font-size: 18px; }
+.theme-dark .account-card, .theme-dark .account-type-option { background: #111C2E; border-color: #334155; }.theme-dark .account-card-archived { background: #0F172A; }.theme-dark .account-card h2, .theme-dark .account-balance, .theme-dark .account-detail-balance strong, .theme-dark .account-type-option strong, .theme-dark .transfer-summary strong, .theme-dark .reconciliation-values strong, .theme-dark .account-history-row strong { color: #F8FAFC; }.theme-dark .account-detail-balance, .theme-dark .account-security-note { background: #123A3A; }.theme-dark .transfer-summary { background: #17243A; }.theme-dark .account-type-option.selected { background: #123A3A; }
+@media (max-width: 1100px) { .account-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.account-type-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .accounts-toolbar { display: grid; align-items: stretch; }.account-search { width: 100%; }.accounts-filters { align-items: stretch; flex-wrap: wrap; }.accounts-filters .filter-select { flex: 1; }.accounts-filters select { width: 100%; }.account-card-grid { grid-template-columns: 1fr; }.account-detail-balance { display: grid; }.reconciliation-values { grid-template-columns: 1fr 1fr; }.reconciliation-values small { grid-column: 1 / -1; }.reconcile-form { display: grid; align-items: stretch; }.account-type-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.transfer-summary { grid-template-columns: 1fr; }.transfer-summary > svg { transform: rotate(90deg); }.transfer-summary-total { grid-column: auto; } }

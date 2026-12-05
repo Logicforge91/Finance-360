@@ -7,10 +7,11 @@ import MetricCard from "./features/dashboard/MetricCard.tsx";
 import TransactionRow from "./features/transactions/TransactionRow.tsx";
 import AddTransactionModal from "./features/transactions/AddTransactionModal.tsx";
 import TransactionWorkspace from "./features/transactions/TransactionWorkspace.tsx";
-import { categories, initialTransactions } from "./data/financeData.ts";
+import AccountWorkspace from "./features/accounts/AccountWorkspace.tsx";
+import { categories, initialAccounts, initialTransactions } from "./data/financeData.ts";
 import navItems from "./data/navigation.ts";
 import { cn } from "./utils/classNames.ts";
-import type { Transaction, UserRole } from "./types/finance.ts";
+import type { Account, AccountDraft, AccountTransferDraft, Transaction, UserRole } from "./types/finance.ts";
 import { serverEnforcementNotice } from "./services/accessControl.ts";
 import AuthFlow from "./features/auth/AuthFlow.tsx";
 import { formatCurrency } from "./utils/formatCurrency.ts";
@@ -29,6 +30,7 @@ function App() {
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions);
+  const [accounts, setAccounts] = useState<Account[]>(initialAccounts);
   const [toast, setToast] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [role, setRole] = useState<UserRole>("Admin");
@@ -37,6 +39,7 @@ function App() {
   const announce = function (message) { setToast(message); window.setTimeout(() => setToast(""), 2800); };
   const handleNav = function (label) { setActiveNav(label); setMobileNavOpen(false); };
   const makeTransactionId = function () { return "txn-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8); };
+  const makeAccountId = function () { return "acct-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8); };
   const addTransaction = function (draft) {
     const formattedAmount = formatCurrency(draft.amount);
     const base = { ...draft, member: "Alex Morgan", owner: "Alex Morgan", status: "posted", icon: draft.type === "transfer" ? "split" : draft.type === "income" || draft.type === "refund" ? "briefcase" : "receipt", color: draft.type === "income" || draft.type === "refund" ? "blue" : draft.type === "transfer" ? "purple" : "mint" };
@@ -92,6 +95,33 @@ function App() {
     setTransactions((current) => [...imported, ...current]);
     announce(imported.length + " transactions imported");
   };
+  const saveAccount = function (draft: AccountDraft, existingId?: string) {
+    if (existingId) {
+      setAccounts((current) => current.map((account) => account.id === existingId ? { ...account, ...draft } : account));
+      announce("Account details updated");
+    } else {
+      setAccounts((current) => [{ ...draft, id: makeAccountId(), archived: false }, ...current]);
+      announce("Account added to your workspace");
+    }
+  };
+  const archiveAccount = function (account: Account) {
+    if (!account.archived && !window.confirm("Archive this account? Its linked transaction history will stay available.")) return;
+    setAccounts((current) => current.map((record) => record.id === account.id ? { ...record, archived: !record.archived } : record));
+    announce(account.archived ? "Account restored" : "Account archived; history preserved");
+  };
+  const reconcileAccount = function (account: Account, statementBalance: number) {
+    setAccounts((current) => current.map((record) => record.id === account.id ? { ...record, reconciledBalance: statementBalance, lastReconciledAt: "Just now" } : record));
+  };
+  const transferBetweenAccounts = function (draft: AccountTransferDraft) {
+    const formattedAmount = formatCurrency(draft.amount);
+    const outgoingId = makeTransactionId();
+    const incomingId = makeTransactionId();
+    const base = { merchant: draft.description || "Account transfer", category: "Transfer", date: draft.date, type: "transfer" as const, icon: "split", color: "purple", member: "Alex Morgan", owner: "Alex Morgan", visibility: "shared" as const, status: "posted" as const, description: draft.description || "Account transfer" };
+    const outgoing: Transaction = { ...base, id: outgoingId, amount: "-" + formattedAmount, account: draft.sourceAccount, destinationAccount: draft.destinationAccount, linkedTransactionId: incomingId };
+    const incoming: Transaction = { ...base, id: incomingId, amount: "+" + formattedAmount, account: draft.destinationAccount, destinationAccount: draft.sourceAccount, linkedTransactionId: outgoingId };
+    setTransactions((current) => [outgoing, incoming, ...current]);
+    announce("Transfer posted as two linked ledger entries");
+  };
 
   if (!authenticated) return <AuthFlow onAuthenticated={() => setAuthenticated(true)} />;
 
@@ -107,10 +137,10 @@ function App() {
     <main className="main-content">
       <header className="topbar"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileNavOpen(true)}><Icon name="menu" size={21} /></button><button className="workspace-switcher" onClick={() => announce("Workspace switcher opened")}><span className="workspace-avatar">FM</span><span><strong>Morgan family</strong><small>Personal workspace</small></span><Icon name="chevron" size={14} /></button><div className="breadcrumb"><span>Family workspace</span><Icon name="chevronRight" size={14} /><strong>{activeNav}</strong></div><div className="topbar-actions"><label className="global-search"><Icon name="search" size={17} /><span className="sr-only">Search your family finances</span><input aria-label="Search your family finances" placeholder="Search family finances" onKeyDown={(event) => { if (event.key === "Enter") announce("Search is ready for your transactions"); }} /></label><button className="quick-add-header" onClick={() => setShowModal(true)}><Icon name="plus" size={16} /> <span>Quick add</span></button><button className="icon-button theme-button" aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"} onClick={() => setTheme(theme === "light" ? "dark" : "light")}><Icon name={theme === "light" ? "moon" : "sun"} size={18} /></button><button className="icon-button notification-button" aria-label="Notifications" onClick={() => announce("You have 3 new notifications")}><Icon name="bell" size={19} /><i /></button><div className="topbar-divider" /><label className="role-switcher"><span className="sr-only">Preview role</span><select value={role} onChange={(event) => setRole(event.target.value as UserRole)} aria-label="Preview workspace role"><option>Admin</option><option>Member</option><option>Viewer</option></select></label><button className="topbar-profile" onClick={() => announce("Profile menu opened")}><div className="avatar">AM</div><span className="profile-label"><strong>Alex Morgan</strong><small>{role}</small></span><Icon name="chevron" size={14} /></button></div></header>
       <div className="content-wrap">
-        {activeNav === "Dashboard" ? <Dashboard monthLabel={monthLabel} period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={transactions} onNavigate={handleNav} announce={announce} /> : activeNav === "Transactions" ? <TransactionWorkspace transactions={transactions} onCreate={() => { setEditingTransaction(null); setShowModal(true); }} onEdit={(transaction) => { setEditingTransaction(transaction); setShowModal(true); }} onDelete={deleteTransaction} onImport={importTransactions} announce={announce} /> : activeNav === "Financial calendar" ? <CalendarView monthLabel={monthLabel} announce={announce} /> : activeNav === "Debt management" ? <DebtView announce={announce} /> : activeNav === "Annual reports" ? <ReportsView announce={announce} /> : activeNav === "Net worth" ? <NetWorthView announce={announce} /> : <FeatureView label={activeNav} role={role} announce={announce} />}
+        {activeNav === "Dashboard" ? <Dashboard monthLabel={monthLabel} period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={transactions} onNavigate={handleNav} announce={announce} /> : activeNav === "Transactions" ? <TransactionWorkspace transactions={transactions} onCreate={() => { setEditingTransaction(null); setShowModal(true); }} onEdit={(transaction) => { setEditingTransaction(transaction); setShowModal(true); }} onDelete={deleteTransaction} onImport={importTransactions} announce={announce} /> : activeNav === "Accounts" ? <AccountWorkspace accounts={accounts} transactions={transactions} onSaveAccount={saveAccount} onArchive={archiveAccount} onReconcile={reconcileAccount} onTransfer={transferBetweenAccounts} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} /> : activeNav === "Financial calendar" ? <CalendarView monthLabel={monthLabel} announce={announce} /> : activeNav === "Debt management" ? <DebtView announce={announce} /> : activeNav === "Annual reports" ? <ReportsView announce={announce} /> : activeNav === "Net worth" ? <NetWorthView announce={announce} /> : <FeatureView label={activeNav} role={role} announce={announce} />}
       </div>
     </main>
-    {showModal && <AddTransactionModal initialTransaction={editingTransaction} onClose={() => { setShowModal(false); setEditingTransaction(null); }} onAdd={saveTransaction} />}
+    {showModal && <AddTransactionModal accounts={accounts} initialTransaction={editingTransaction} onClose={() => { setShowModal(false); setEditingTransaction(null); }} onAdd={saveTransaction} />}
     {toast && <div className="toast"><span className="toast-check"><Icon name="check" size={14} /></span>{toast}</div>}
   </div>;
 }

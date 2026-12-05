@@ -2,6 +2,7 @@ export type MemberRole = "Owner" | "Partner" | "Teen account" | "Child savings";
 export type TransactionType = "income" | "expense" | "refund" | "transfer";
 export type TransactionStatus = "posted" | "pending" | "needs_review";
 export type UserRole = "Admin" | "Member" | "Viewer";
+export type AccountType = "cash" | "bank" | "joint" | "wallet" | "credit_card";
 
 export type FamilyMember = {
   name: string;
@@ -30,6 +31,30 @@ export type Transaction = {
   notes?: string;
   receiptName?: string;
   linkedTransactionId?: string;
+};
+
+export type Account = {
+  id: string;
+  name: string;
+  type: AccountType;
+  openingBalance: number;
+  openingDate: string;
+  currency: string;
+  owner: string;
+  visibility: "private" | "shared";
+  lastFour?: string;
+  archived?: boolean;
+  reconciledBalance?: number;
+  lastReconciledAt?: string;
+};
+
+export type AccountDraft = Omit<Account, "id" | "archived" | "reconciledBalance" | "lastReconciledAt">;
+export type AccountTransferDraft = {
+  sourceAccount: string;
+  destinationAccount: string;
+  amount: number;
+  date: string;
+  description: string;
 };
 
 export type FinanceRoute = {
