@@ -1,4 +1,4 @@
-import type { Account, Transaction } from "../types/finance.ts";
+import type { Account, Budget, Transaction } from "../types/finance.ts";
 
 export const categories = [
   { label: "Home & utilities", amount: "₹1,940.00", percent: 36, color: "#f6a37e", icon: "home" },
@@ -21,6 +21,12 @@ export const initialAccounts: Account[] = [
   { id: "acct-cash-wallet", name: "Cash wallet", type: "wallet", openingBalance: 8600, openingDate: "2024-01-01", currency: "INR", owner: "Alex Morgan", visibility: "shared", lastFour: "", lastReconciledAt: "Nov 25, 2024" },
   { id: "acct-emergency-cash", name: "Emergency cash", type: "cash", openingBalance: 25000, openingDate: "2024-04-15", currency: "INR", owner: "Alex Morgan", visibility: "shared", lastFour: "", lastReconciledAt: "Nov 20, 2024" },
   { id: "acct-old-savings", name: "Old savings", type: "bank", openingBalance: 42000, openingDate: "2022-01-01", currency: "INR", owner: "Alex Morgan", visibility: "shared", lastFour: "2204", archived: true, lastReconciledAt: "Jun 30, 2024" },
+];
+
+export const initialBudgets: Budget[] = [
+  { id: "budget-household-essentials", name: "Household essentials", period: "November 2024", scope: "Family", allocations: [{ id: "alloc-groceries", category: "Groceries", limit: 6000, alertPercentage: 80 }, { id: "alloc-transport", category: "Transport", limit: 3000, alertPercentage: 85 }, { id: "alloc-housing", category: "Housing", limit: 15000, alertPercentage: 80 }], history: [{ period: "October 2024", allocated: 23500, spent: 18420 }, { period: "September 2024", allocated: 23500, spent: 20110 }] },
+  { id: "budget-personal-guardrails", name: "Personal guardrails", period: "November 2024", scope: "Alex Morgan", allocations: [{ id: "alloc-entertainment", category: "Entertainment", limit: 2500, alertPercentage: 75 }, { id: "alloc-dining", category: "Food & dining", limit: 8000, alertPercentage: 80 }], history: [{ period: "October 2024", allocated: 9500, spent: 8220 }, { period: "September 2024", allocated: 9500, spent: 9010 }] },
+  { id: "budget-zero-example", name: "New category plan", period: "December 2024", scope: "Family", allocations: [{ id: "alloc-gifts", category: "Gifts", limit: 0, alertPercentage: 80 }], history: [] },
 ];
 
 export const familyMembers = [

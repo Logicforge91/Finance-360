@@ -57,6 +57,30 @@ export type AccountTransferDraft = {
   description: string;
 };
 
+export type Budget = {
+  id: string;
+  name: string;
+  period: string;
+  scope: string;
+  allocations: BudgetAllocation[];
+  history?: BudgetHistory[];
+};
+
+export type BudgetAllocation = {
+  id: string;
+  category: string;
+  limit: number;
+  alertPercentage: number;
+};
+
+export type BudgetHistory = {
+  period: string;
+  allocated: number;
+  spent: number;
+};
+
+export type BudgetDraft = Omit<Budget, "id" | "history">;
+
 export type FinanceRoute = {
   label: string;
   path: string;

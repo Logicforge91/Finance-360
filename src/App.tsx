@@ -8,10 +8,11 @@ import TransactionRow from "./features/transactions/TransactionRow.tsx";
 import AddTransactionModal from "./features/transactions/AddTransactionModal.tsx";
 import TransactionWorkspace from "./features/transactions/TransactionWorkspace.tsx";
 import AccountWorkspace from "./features/accounts/AccountWorkspace.tsx";
-import { categories, initialAccounts, initialTransactions } from "./data/financeData.ts";
+import BudgetWorkspace from "./features/budgets/BudgetWorkspace.tsx";
+import { categories, initialAccounts, initialBudgets, initialTransactions } from "./data/financeData.ts";
 import navItems from "./data/navigation.ts";
 import { cn } from "./utils/classNames.ts";
-import type { Account, AccountDraft, AccountTransferDraft, Transaction, UserRole } from "./types/finance.ts";
+import type { Account, AccountDraft, AccountTransferDraft, Budget, BudgetDraft, Transaction, UserRole } from "./types/finance.ts";
 import { serverEnforcementNotice } from "./services/accessControl.ts";
 import AuthFlow from "./features/auth/AuthFlow.tsx";
 import { formatCurrency } from "./utils/formatCurrency.ts";
@@ -31,6 +32,7 @@ function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions);
   const [accounts, setAccounts] = useState<Account[]>(initialAccounts);
+  const [budgets, setBudgets] = useState<Budget[]>(initialBudgets);
   const [toast, setToast] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [role, setRole] = useState<UserRole>("Admin");
@@ -40,6 +42,7 @@ function App() {
   const handleNav = function (label) { setActiveNav(label); setMobileNavOpen(false); };
   const makeTransactionId = function () { return "txn-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8); };
   const makeAccountId = function () { return "acct-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8); };
+  const makeBudgetId = function () { return "budget-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8); };
   const addTransaction = function (draft) {
     const formattedAmount = formatCurrency(draft.amount);
     const base = { ...draft, member: "Alex Morgan", owner: "Alex Morgan", status: "posted", icon: draft.type === "transfer" ? "split" : draft.type === "income" || draft.type === "refund" ? "briefcase" : "receipt", color: draft.type === "income" || draft.type === "refund" ? "blue" : draft.type === "transfer" ? "purple" : "mint" };
@@ -122,6 +125,15 @@ function App() {
     setTransactions((current) => [outgoing, incoming, ...current]);
     announce("Transfer posted as two linked ledger entries");
   };
+  const saveBudget = function (draft: BudgetDraft, existingId?: string) {
+    if (existingId) {
+      setBudgets((current) => current.map((budget) => budget.id === existingId ? { ...budget, ...draft } : budget));
+      announce("Budget updated");
+    } else {
+      setBudgets((current) => [{ ...draft, id: makeBudgetId(), history: [] }, ...current]);
+      announce("Budget created");
+    }
+  };
 
   if (!authenticated) return <AuthFlow onAuthenticated={() => setAuthenticated(true)} />;
 
@@ -137,7 +149,7 @@ function App() {
     <main className="main-content">
       <header className="topbar"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileNavOpen(true)}><Icon name="menu" size={21} /></button><button className="workspace-switcher" onClick={() => announce("Workspace switcher opened")}><span className="workspace-avatar">FM</span><span><strong>Morgan family</strong><small>Personal workspace</small></span><Icon name="chevron" size={14} /></button><div className="breadcrumb"><span>Family workspace</span><Icon name="chevronRight" size={14} /><strong>{activeNav}</strong></div><div className="topbar-actions"><label className="global-search"><Icon name="search" size={17} /><span className="sr-only">Search your family finances</span><input aria-label="Search your family finances" placeholder="Search family finances" onKeyDown={(event) => { if (event.key === "Enter") announce("Search is ready for your transactions"); }} /></label><button className="quick-add-header" onClick={() => setShowModal(true)}><Icon name="plus" size={16} /> <span>Quick add</span></button><button className="icon-button theme-button" aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"} onClick={() => setTheme(theme === "light" ? "dark" : "light")}><Icon name={theme === "light" ? "moon" : "sun"} size={18} /></button><button className="icon-button notification-button" aria-label="Notifications" onClick={() => announce("You have 3 new notifications")}><Icon name="bell" size={19} /><i /></button><div className="topbar-divider" /><label className="role-switcher"><span className="sr-only">Preview role</span><select value={role} onChange={(event) => setRole(event.target.value as UserRole)} aria-label="Preview workspace role"><option>Admin</option><option>Member</option><option>Viewer</option></select></label><button className="topbar-profile" onClick={() => announce("Profile menu opened")}><div className="avatar">AM</div><span className="profile-label"><strong>Alex Morgan</strong><small>{role}</small></span><Icon name="chevron" size={14} /></button></div></header>
       <div className="content-wrap">
-        {activeNav === "Dashboard" ? <Dashboard monthLabel={monthLabel} period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={transactions} onNavigate={handleNav} announce={announce} /> : activeNav === "Transactions" ? <TransactionWorkspace transactions={transactions} onCreate={() => { setEditingTransaction(null); setShowModal(true); }} onEdit={(transaction) => { setEditingTransaction(transaction); setShowModal(true); }} onDelete={deleteTransaction} onImport={importTransactions} announce={announce} /> : activeNav === "Accounts" ? <AccountWorkspace accounts={accounts} transactions={transactions} onSaveAccount={saveAccount} onArchive={archiveAccount} onReconcile={reconcileAccount} onTransfer={transferBetweenAccounts} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} /> : activeNav === "Financial calendar" ? <CalendarView monthLabel={monthLabel} announce={announce} /> : activeNav === "Debt management" ? <DebtView announce={announce} /> : activeNav === "Annual reports" ? <ReportsView announce={announce} /> : activeNav === "Net worth" ? <NetWorthView announce={announce} /> : <FeatureView label={activeNav} role={role} announce={announce} />}
+        {activeNav === "Dashboard" ? <Dashboard monthLabel={monthLabel} period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={transactions} onNavigate={handleNav} announce={announce} /> : activeNav === "Transactions" ? <TransactionWorkspace transactions={transactions} onCreate={() => { setEditingTransaction(null); setShowModal(true); }} onEdit={(transaction) => { setEditingTransaction(transaction); setShowModal(true); }} onDelete={deleteTransaction} onImport={importTransactions} announce={announce} /> : activeNav === "Accounts" ? <AccountWorkspace accounts={accounts} transactions={transactions} onSaveAccount={saveAccount} onArchive={archiveAccount} onReconcile={reconcileAccount} onTransfer={transferBetweenAccounts} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} /> : activeNav === "Budgets" ? <BudgetWorkspace budgets={budgets} transactions={transactions} onSaveBudget={saveBudget} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} /> : activeNav === "Financial calendar" ? <CalendarView monthLabel={monthLabel} announce={announce} /> : activeNav === "Debt management" ? <DebtView announce={announce} /> : activeNav === "Annual reports" ? <ReportsView announce={announce} /> : activeNav === "Net worth" ? <NetWorthView announce={announce} /> : <FeatureView label={activeNav} role={role} announce={announce} />}
       </div>
     </main>
     {showModal && <AddTransactionModal accounts={accounts} initialTransaction={editingTransaction} onClose={() => { setShowModal(false); setEditingTransaction(null); }} onAdd={saveTransaction} />}
