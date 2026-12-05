@@ -6,10 +6,10 @@ export const categories = [
 ];
 
 export const initialTransactions = [
-  { merchant: "Whole Foods Market", category: "Groceries", date: "Today, 9:42 AM", amount: "-₹86.42", type: "expense", icon: "food", color: "mint" },
-  { merchant: "Acme Studio", category: "Salary", date: "Nov 28, 2024", amount: "+₹4,280.00", type: "income", icon: "briefcase", color: "blue" },
-  { merchant: "Netflix", category: "Entertainment", date: "Nov 27, 2024", amount: "-₹17.99", type: "expense", icon: "play", color: "red" },
-  { merchant: "Shell Gas Station", category: "Transport", date: "Nov 26, 2024", amount: "-₹64.10", type: "expense", icon: "transport", color: "purple" },
+  { merchant: "Whole Foods Market", category: "Groceries", date: "Today, 9:42 AM", amount: "-₹86.42", type: "expense", icon: "food", color: "mint", member: "Alex Morgan", account: "Main checking", visibility: "shared" },
+  { merchant: "Acme Studio", category: "Salary", date: "Nov 28, 2024", amount: "+₹4,280.00", type: "income", icon: "briefcase", color: "blue", member: "Alex Morgan", account: "Main checking", visibility: "shared" },
+  { merchant: "Netflix", category: "Entertainment", date: "Nov 27, 2024", amount: "-₹17.99", type: "expense", icon: "play", color: "red", member: "Alex Morgan", account: "Personal card", visibility: "private" },
+  { merchant: "Shell Gas Station", category: "Transport", date: "Nov 26, 2024", amount: "-₹64.10", type: "expense", icon: "transport", color: "purple", member: "Jamie Morgan", account: "Family card", visibility: "shared" },
 ];
 
 export const familyMembers = [

@@ -18,6 +18,9 @@ export type Transaction = {
   type: TransactionType;
   icon: string;
   color: string;
+  member?: string;
+  account?: string;
+  visibility?: "private" | "shared";
 };
 
 export type FinanceRoute = {
