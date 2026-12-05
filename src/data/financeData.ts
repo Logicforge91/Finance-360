@@ -1,4 +1,4 @@
-import type { Account, Asset, Bill, Budget, Category, ExpenseSplit, FamilyWorkspace, Goal, Loan, Transaction } from "../types/finance.ts";
+import type { Account, Asset, Bill, Budget, Category, ExpenseSplit, FamilyWorkspace, Goal, Loan, NotificationPreference, Transaction } from "../types/finance.ts";
 
 export const categories = [
   { label: "Home & utilities", amount: "₹1,940.00", percent: 36, color: "#f6a37e", icon: "home" },
@@ -23,6 +23,15 @@ export const initialCategories: Category[] = [
   { id: "cat-other-expense", name: "Other", type: "expense", icon: "tag", color: "#64748B", scope: "Family" },
   { id: "cat-salary", name: "Salary", type: "income", icon: "briefcase", color: "#16A34A", scope: "Family" },
   { id: "cat-other-income", name: "Other income", type: "income", icon: "arrowUpRight", color: "#22C55E", scope: "Family" },
+];
+
+export const initialNotificationPreferences: NotificationPreference[] = [
+  { type: "bill_due", inApp: true, email: true, push: false, threshold: 0, reminderDays: 3 },
+  { type: "budget_threshold", inApp: true, email: false, push: false, threshold: 80, reminderDays: 0 },
+  { type: "loan_due", inApp: true, email: true, push: false, threshold: 0, reminderDays: 7 },
+  { type: "goal_milestone", inApp: true, email: false, push: false, threshold: 90, reminderDays: 0 },
+  { type: "family_access", inApp: true, email: true, push: false, threshold: 0, reminderDays: 0 },
+  { type: "system", inApp: true, email: false, push: false, threshold: 0, reminderDays: 0 },
 ];
 
 export const initialTransactions: Transaction[] = [
