@@ -1,5 +1,8 @@
 export type MemberRole = "Owner" | "Partner" | "Teen account" | "Child savings";
-export type TransactionType = "income" | "expense";
+export type TransactionType = "income" | "expense" | "refund" | "transfer";
+export type TransactionStatus = "posted" | "pending" | "needs_review";
+export type UserRole = "Admin" | "Member" | "Viewer";
+export type AccountType = "cash" | "bank" | "joint" | "wallet" | "credit_card";
 
 export type FamilyMember = {
   name: string;
@@ -17,7 +20,66 @@ export type Transaction = {
   type: TransactionType;
   icon: string;
   color: string;
+  member?: string;
+  account?: string;
+  visibility?: "private" | "shared";
+  id?: string;
+  owner?: string;
+  status?: TransactionStatus;
+  destinationAccount?: string;
+  description?: string;
+  notes?: string;
+  receiptName?: string;
+  linkedTransactionId?: string;
 };
+
+export type Account = {
+  id: string;
+  name: string;
+  type: AccountType;
+  openingBalance: number;
+  openingDate: string;
+  currency: string;
+  owner: string;
+  visibility: "private" | "shared";
+  lastFour?: string;
+  archived?: boolean;
+  reconciledBalance?: number;
+  lastReconciledAt?: string;
+};
+
+export type AccountDraft = Omit<Account, "id" | "archived" | "reconciledBalance" | "lastReconciledAt">;
+export type AccountTransferDraft = {
+  sourceAccount: string;
+  destinationAccount: string;
+  amount: number;
+  date: string;
+  description: string;
+};
+
+export type Budget = {
+  id: string;
+  name: string;
+  period: string;
+  scope: string;
+  allocations: BudgetAllocation[];
+  history?: BudgetHistory[];
+};
+
+export type BudgetAllocation = {
+  id: string;
+  category: string;
+  limit: number;
+  alertPercentage: number;
+};
+
+export type BudgetHistory = {
+  period: string;
+  allocated: number;
+  spent: number;
+};
+
+export type BudgetDraft = Omit<Budget, "id" | "history">;
 
 export type FinanceRoute = {
   label: string;

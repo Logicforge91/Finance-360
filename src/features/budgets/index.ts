@@ -1,1 +1,1 @@
-export const BudgetsFeature = "budgets";
+export { default as BudgetWorkspace } from "./BudgetWorkspace.tsx";

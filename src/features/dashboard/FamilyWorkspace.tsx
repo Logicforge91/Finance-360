@@ -16,7 +16,7 @@ function FamilyWorkspace({ memberFilter, setMemberFilter, announce }) {
     <section className="card family-goal-card">
       <div className="family-goal-top"><span className="goal-badge"><Icon name="sparkles" size={14} /></span><span className="goal-label">Shared family goal</span><button className="more-button" aria-label="More family goal options"><Icon name="more" size={17} /></button></div>
       <h2>Summer home fund</h2><p>Saving together for a week by the sea.</p>
-      <div className="goal-amounts"><strong>$8,450</strong><span>of $12,000</span><b>70%</b></div>
+      <div className="goal-amounts"><strong>₹8,450.00</strong><span>of ₹12,000.00</span><b>70%</b></div>
       <div className="goal-progress"><span /></div>
       <div className="goal-footer"><span><i /> On track to reach goal</span><button className="text-button" onClick={() => announce("Family goal details opened")}>View goal <Icon name="arrowUpRight" size={14} /></button></div>
     </section>
