@@ -32,6 +32,7 @@ import { inviteMember, resendInvitation, revokeInvitation, revokeMember, updateM
 import { addExpenseSplit, recordSplitSettlement } from "./features/expense-split/splitService.ts";
 import { renameCategoryLinks, selectAuthorizedCategoryTransactions, toggleCategoryArchived, upsertCategory } from "./features/categories/categoryService.ts";
 import { generateNotifications, selectAuthorizedNotifications } from "./features/notifications/notificationService.ts";
+import { useThemePreference } from "./hooks/useThemePreference.ts";
 
 function App() {
   const [authenticated, setAuthenticated] = useState(() => {
@@ -57,7 +58,7 @@ function App() {
   const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreference[]>(initialNotificationPreferences);
   const [readNotificationIds, setReadNotificationIds] = useState<string[]>([]);
   const [toast, setToast] = useState("");
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const { preference: themePreference, resolvedTheme, setPreference: setThemePreference } = useThemePreference();
   const [role, setRole] = useState<UserRole>("Admin");
   const currentMemberId = role === "Admin" ? "member-alex" : role === "Member" ? "member-jamie" : "member-taylor";
   const monthLabel = useMemo(() => selectedMonth.split(" ")[0], [selectedMonth]);
@@ -172,7 +173,7 @@ function App() {
                     ? <NetWorthWorkspace announce={announce} canMutate={role !== "Viewer"} />
                     : <FeaturePlaceholder label={activeNav} role={role} announce={announce} />;
 
-  return <><AppLayout activeNav={activeNav} navItems={navItems} role={role} theme={theme} sidebarCollapsed={sidebarCollapsed} mobileNavOpen={mobileNavOpen} onNavigate={handleNav} onToggleSidebar={() => setSidebarCollapsed((value) => !value)} onToggleMobileNav={setMobileNavOpen} onQuickAdd={() => setShowModal(true)} canMutate={role !== "Viewer"} notificationCount={visibleNotifications.filter((notification) => !notification.read).length} onToggleTheme={() => setTheme((value) => value === "light" ? "dark" : "light")} onRoleChange={setRole} announce={announce}>{content}</AppLayout>{showModal && role !== "Viewer" && <AddTransactionModal accounts={accounts} categories={activeCategoryOptions} initialTransaction={editingTransaction} onClose={() => { setShowModal(false); setEditingTransaction(null); }} onAdd={saveTransaction} />}{toast && <ToastNotification message={toast} onDismiss={() => setToast("")} />}</>;
+  return <><AppLayout activeNav={activeNav} navItems={navItems} role={role} theme={resolvedTheme} themePreference={themePreference} onThemePreferenceChange={setThemePreference} sidebarCollapsed={sidebarCollapsed} mobileNavOpen={mobileNavOpen} onNavigate={handleNav} onToggleSidebar={() => setSidebarCollapsed((value) => !value)} onToggleMobileNav={setMobileNavOpen} onQuickAdd={() => setShowModal(true)} canMutate={role !== "Viewer"} notificationCount={visibleNotifications.filter((notification) => !notification.read).length} onRoleChange={setRole} announce={announce}>{content}</AppLayout>{showModal && role !== "Viewer" && <AddTransactionModal accounts={accounts} categories={activeCategoryOptions} initialTransaction={editingTransaction} onClose={() => { setShowModal(false); setEditingTransaction(null); }} onAdd={saveTransaction} />}{toast && <ToastNotification message={toast} onDismiss={() => setToast("")} />}</>;
 }
 
 export default App;
