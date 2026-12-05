@@ -1,0 +1,45 @@
+import type { Account, AccountDraft, AccountTransferDraft, Transaction } from "../../types/finance.ts";
+import { formatCurrency } from "../../utils/formatCurrency.ts";
+
+export function createAccountId() {
+  return `acct-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function upsertAccount(accounts: Account[], draft: AccountDraft, existingId?: string) {
+  if (existingId) return accounts.map((account) => account.id === existingId ? { ...account, ...draft } : account);
+  return [{ ...draft, id: createAccountId(), archived: false }, ...accounts];
+}
+
+export function toggleAccountArchived(accounts: Account[], accountId: string) {
+  return accounts.map((account) => account.id === accountId ? { ...account, archived: !account.archived } : account);
+}
+
+export function reconcileAccount(accounts: Account[], accountId: string, statementBalance: number) {
+  return accounts.map((account) => account.id === accountId
+    ? { ...account, reconciledBalance: statementBalance, lastReconciledAt: "Just now" }
+    : account);
+}
+
+export function buildAccountTransferTransactions(draft: AccountTransferDraft): Transaction[] {
+  const formattedAmount = formatCurrency(Math.abs(draft.amount));
+  const outgoingId = `txn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const incomingId = `txn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const base = {
+    merchant: draft.description || "Account transfer",
+    category: "Transfer",
+    date: draft.date,
+    type: "transfer" as const,
+    icon: "split",
+    color: "purple",
+    member: "Alex Morgan",
+    owner: "Alex Morgan",
+    visibility: "shared" as const,
+    status: "posted" as const,
+    description: draft.description || "Account transfer",
+  };
+
+  return [
+    { ...base, id: outgoingId, amount: `-${formattedAmount}`, account: draft.sourceAccount, destinationAccount: draft.destinationAccount, linkedTransactionId: incomingId },
+    { ...base, id: incomingId, amount: `+${formattedAmount}`, account: draft.destinationAccount, destinationAccount: draft.sourceAccount, linkedTransactionId: outgoingId },
+  ];
+}
