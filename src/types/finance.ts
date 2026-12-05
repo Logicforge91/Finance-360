@@ -31,6 +31,8 @@ export type Transaction = {
   notes?: string;
   receiptName?: string;
   linkedTransactionId?: string;
+  billId?: string;
+  billOccurrenceId?: string;
 };
 
 export type Account = {
@@ -104,6 +106,67 @@ export type GoalContribution = {
 };
 
 export type GoalDraft = Omit<Goal, "id" | "contributions" | "archived">;
+
+export type BillFrequency = "one-time" | "weekly" | "biweekly" | "monthly" | "quarterly" | "yearly";
+export type BillStatus = "upcoming" | "due" | "overdue" | "paid" | "skipped";
+export type BillOccurrenceRecordStatus = "rescheduled" | "skipped" | "paid";
+
+export type BillOccurrenceRecord = {
+  id: string;
+  originalDueDate: string;
+  dueDate: string;
+  status: BillOccurrenceRecordStatus;
+  amount?: number;
+  paidDate?: string;
+  account?: string;
+  transactionId?: string;
+  notes?: string;
+};
+
+export type Bill = {
+  id: string;
+  name: string;
+  amount: number;
+  category: string;
+  dueDate: string;
+  frequency: BillFrequency;
+  startDate: string;
+  endDate?: string;
+  reminderDays?: number;
+  account?: string;
+  owner: string;
+  visibility: "private" | "shared";
+  occurrences: BillOccurrenceRecord[];
+};
+
+export type BillDraft = Omit<Bill, "id" | "occurrences">;
+
+export type BillOccurrence = {
+  id: string;
+  billId: string;
+  name: string;
+  amount: number;
+  category: string;
+  originalDueDate: string;
+  dueDate: string;
+  frequency: BillFrequency;
+  status: BillStatus;
+  account?: string;
+  owner: string;
+  visibility: "private" | "shared";
+  reminderDays?: number;
+  paidDate?: string;
+  transactionId?: string;
+  exception?: "rescheduled" | "skipped";
+  notes?: string;
+};
+
+export type BillPaymentDraft = {
+  paidDate: string;
+  amount: number;
+  account: string;
+  notes?: string;
+};
 
 export type LoanType = "Home loan" | "Auto loan" | "Education loan" | "Personal loan" | "Other";
 export type LoanStatus = "active" | "closed";

@@ -1,4 +1,4 @@
-import type { Account, Asset, Budget, Goal, Loan, Transaction } from "../types/finance.ts";
+import type { Account, Asset, Bill, Budget, Goal, Loan, Transaction } from "../types/finance.ts";
 
 export const categories = [
   { label: "Home & utilities", amount: "₹1,940.00", percent: 36, color: "#f6a37e", icon: "home" },
@@ -12,6 +12,7 @@ export const initialTransactions: Transaction[] = [
   { id: "txn-acme-studio", merchant: "Acme Studio", category: "Salary", date: "Nov 28, 2024", amount: "+₹4,280.00", type: "income", icon: "briefcase", color: "blue", member: "Alex Morgan", owner: "Alex Morgan", account: "Main checking", visibility: "shared", status: "posted", description: "November salary" },
   { id: "txn-netflix", merchant: "Netflix", category: "Entertainment", date: "Nov 27, 2024", amount: "-₹17.99", type: "expense", icon: "play", color: "red", member: "Alex Morgan", owner: "Alex Morgan", account: "Personal card", visibility: "private", status: "posted", description: "Monthly subscription" },
   { id: "txn-shell", merchant: "Shell Gas Station", category: "Transport", date: "Nov 26, 2024", amount: "-₹64.10", type: "expense", icon: "transport", color: "purple", member: "Jamie Morgan", owner: "Jamie Morgan", account: "Family card", visibility: "shared", status: "pending", description: "Fuel" },
+  { id: "txn-bill-insurance-dec", merchant: "Home insurance", category: "Insurance", date: "2026-12-02", amount: "-₹9,500.00", type: "expense", icon: "receipt", color: "purple", member: "Alex Morgan", owner: "Family", account: "Main checking", visibility: "shared", status: "posted", description: "Home insurance", billId: "bill-home-insurance", billOccurrenceId: "bill-home-insurance-2026-12-15" },
 ];
 
 export const initialAccounts: Account[] = [
@@ -39,6 +40,15 @@ export const initialLoans: Loan[] = [
   { id: "loan-home-mortgage", lender: "Horizon Bank", loanType: "Home loan", principal: 3450000, interestRate: 3.75, tenureMonths: 240, startDate: "2021-06-15", emi: 18500, dueDate: "2026-12-10", owner: "Family", visibility: "shared", status: "active", payments: [{ id: "loan-payment-home-1", date: "2026-11-10", amount: 18500, principal: 7200, interest: 11300, account: "Main checking", notes: "November EMI" }] },
   { id: "loan-auto", lender: "Toyota Financial", loanType: "Auto loan", principal: 1056000, interestRate: 5.2, tenureMonths: 60, startDate: "2024-04-07", emi: 42000, dueDate: "2026-12-01", owner: "Alex Morgan", visibility: "shared", status: "active", payments: [{ id: "loan-payment-auto-1", date: "2026-11-01", amount: 42000, principal: 29800, interest: 12200, account: "Main checking", notes: "November EMI" }] },
   { id: "loan-student", lender: "National Education Fund", loanType: "Education loan", principal: 320000, interestRate: 4.1, tenureMonths: 84, startDate: "2023-01-20", emi: 44280, dueDate: "2026-12-20", owner: "Alex Morgan", visibility: "private", status: "active", payments: [{ id: "loan-payment-student-1", date: "2026-11-20", amount: 44280, principal: 33180, interest: 11100, account: "Personal card", notes: "November repayment" }] },
+];
+
+export const initialBills: Bill[] = [
+  { id: "bill-rent", name: "Family home rent", amount: 28000, category: "Housing", dueDate: "2026-01-01", frequency: "monthly", startDate: "2026-01-01", reminderDays: 5, account: "Main checking", owner: "Family", visibility: "shared", occurrences: [] },
+  { id: "bill-electricity", name: "Electricity bill", amount: 3200, category: "Utilities", dueDate: "2026-01-05", frequency: "monthly", startDate: "2026-01-05", reminderDays: 3, account: "Main checking", owner: "Family", visibility: "shared", occurrences: [] },
+  { id: "bill-internet", name: "Home internet", amount: 1899, category: "Utilities", dueDate: "2026-01-08", frequency: "monthly", startDate: "2026-01-08", reminderDays: 4, account: "Main checking", owner: "Family", visibility: "shared", occurrences: [] },
+  { id: "bill-school", name: "School tuition", amount: 18000, category: "Education", dueDate: "2026-01-12", frequency: "monthly", startDate: "2026-01-12", endDate: "2027-03-12", reminderDays: 7, account: "Main checking", owner: "Alex Morgan", visibility: "shared", occurrences: [] },
+  { id: "bill-home-insurance", name: "Home insurance", amount: 9500, category: "Insurance", dueDate: "2026-03-15", frequency: "quarterly", startDate: "2026-03-15", reminderDays: 10, account: "Main checking", owner: "Family", visibility: "shared", occurrences: [{ id: "bill-home-insurance-2026-12-15", originalDueDate: "2026-12-15", dueDate: "2026-12-15", status: "paid", amount: 9500, paidDate: "2026-12-02", account: "Main checking", transactionId: "txn-bill-insurance-dec", notes: "Paid early from annual reserve" }] },
+  { id: "bill-streaming", name: "Streaming subscription", amount: 799, category: "Subscriptions", dueDate: "2026-01-22", frequency: "monthly", startDate: "2026-01-22", reminderDays: 2, account: "Personal card", owner: "Alex Morgan", visibility: "private", occurrences: [] },
 ];
 
 export const initialAssets: Asset[] = [

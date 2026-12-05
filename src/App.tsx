@@ -8,21 +8,22 @@ import AddTransactionModal from "./features/transactions/AddTransactionModal.tsx
 import AccountWorkspace from "./features/accounts/AccountWorkspace.tsx";
 import BudgetWorkspace from "./features/budgets/BudgetWorkspace.tsx";
 import GoalWorkspace from "./features/goals/GoalWorkspace.tsx";
-import FinancialCalendarView from "./features/bills/FinancialCalendarView.tsx";
+import BillsWorkspace from "./features/bills/BillsWorkspace.tsx";
 import DebtWorkspace from "./features/loans/DebtWorkspace.tsx";
 import InvestmentWorkspace from "./features/investments/InvestmentWorkspace.tsx";
 import ReportsWorkspace from "./features/reports/ReportsWorkspace.tsx";
 import FeaturePlaceholder from "./components/common/FeaturePlaceholder.tsx";
 import Icon from "./components/ui/Icon.tsx";
-import { initialAccounts, initialAssets, initialBudgets, initialGoals, initialLoans, initialTransactions } from "./data/financeData.ts";
+import { initialAccounts, initialAssets, initialBills, initialBudgets, initialGoals, initialLoans, initialTransactions } from "./data/financeData.ts";
 import navItems from "./data/navigation.ts";
-import type { Account, AccountDraft, AccountTransferDraft, Asset, AssetDraft, AssetTransactionDraft, AssetValuationDraft, Budget, BudgetDraft, Goal, GoalContribution, GoalDraft, Loan, LoanDraft, LoanPaymentDraft, Transaction, UserRole } from "./types/finance.ts";
+import type { Account, AccountDraft, AccountTransferDraft, Asset, AssetDraft, AssetTransactionDraft, AssetValuationDraft, Bill, BillDraft, BillOccurrence, BillPaymentDraft, Budget, BudgetDraft, Goal, GoalContribution, GoalDraft, Loan, LoanDraft, LoanPaymentDraft, Transaction, UserRole } from "./types/finance.ts";
 import { buildAccountTransferTransactions, reconcileAccount as reconcileAccountRecords, toggleAccountArchived, upsertAccount } from "./features/accounts/accountService.ts";
 import { upsertBudget } from "./features/budgets/budgetService.ts";
 import { appendGoalContribution, toggleGoalArchived, upsertGoal } from "./features/goals/goalService.ts";
 import { buildImportedTransactionRecords, buildTransactionRecords, deleteTransactionRecords, updateTransactionRecords } from "./features/transactions/transactionService.ts";
 import { correctLoanPayment, recordLoanPayment, upsertLoan } from "./features/loans/loanService.ts";
 import { appendAssetTransaction, appendAssetValuation, upsertAsset } from "./features/investments/assetService.ts";
+import { recordBillPayment, rescheduleBillOccurrence, skipBillOccurrence, upsertBill } from "./features/bills/billService.ts";
 
 function App() {
   const [authenticated, setAuthenticated] = useState(() => {
@@ -41,6 +42,7 @@ function App() {
   const [goals, setGoals] = useState<Goal[]>(initialGoals);
   const [loans, setLoans] = useState<Loan[]>(initialLoans);
   const [assets, setAssets] = useState<Asset[]>(initialAssets);
+  const [bills, setBills] = useState<Bill[]>(initialBills);
   const [toast, setToast] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [role, setRole] = useState<UserRole>("Admin");
@@ -86,6 +88,17 @@ function App() {
   const saveAsset = (draft: AssetDraft, existingId?: string) => { setAssets((current) => upsertAsset(current, draft, existingId)); announce(existingId ? "Asset details updated" : "Asset added to your inventory"); };
   const saveAssetValuation = (assetId: string, draft: AssetValuationDraft) => { setAssets((current) => appendAssetValuation(current, assetId, draft)); };
   const saveAssetTransaction = (assetId: string, draft: AssetTransactionDraft) => { setAssets((current) => appendAssetTransaction(current, assetId, draft)); };
+  const saveBill = (draft: BillDraft, existingId?: string) => { setBills((current) => upsertBill(current, draft, existingId)); announce(existingId ? "Bill details updated" : "Recurring bill created"); };
+  const saveBillPayment = (occurrence: BillOccurrence, draft: BillPaymentDraft) => {
+    if (occurrence.transactionId || transactions.some((transaction) => transaction.billOccurrenceId === occurrence.id)) { announce("This bill occurrence already has a linked payment"); return false; }
+    const ledgerRecord = buildTransactionRecords({ amount: draft.amount, date: draft.paidDate, type: "expense", account: draft.account, category: occurrence.category, description: occurrence.name, owner: occurrence.owner, visibility: occurrence.visibility } as any)[0];
+    const linkedRecord = { ...ledgerRecord, billId: occurrence.billId, billOccurrenceId: occurrence.id };
+    setTransactions((current) => current.some((transaction) => transaction.billOccurrenceId === occurrence.id) ? current : [linkedRecord, ...current]);
+    setBills((current) => recordBillPayment(current, occurrence, draft, linkedRecord.id || ""));
+    return true;
+  };
+  const rescheduleBill = (occurrence: BillOccurrence, date: string, notes?: string) => { setBills((current) => rescheduleBillOccurrence(current, occurrence, date, notes)); };
+  const skipBill = (occurrence: BillOccurrence, notes?: string) => { setBills((current) => skipBillOccurrence(current, occurrence, notes)); };
 
   if (!authenticated) return <AuthFlow onAuthenticated={() => setAuthenticated(true)} />;
 
@@ -99,8 +112,8 @@ function App() {
           ? <BudgetWorkspace budgets={budgets} transactions={transactions} onSaveBudget={saveBudget} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
           : activeNav === "Goals"
             ? <GoalWorkspace goals={goals} accounts={accounts} onSaveGoal={saveGoal} onContribution={addGoalContribution} onArchive={archiveGoal} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
-            : activeNav === "Financial calendar"
-              ? <FinancialCalendarView monthLabel={monthLabel} announce={announce} canMutate={role !== "Viewer"} />
+            : activeNav === "Bills"
+              ? <BillsWorkspace bills={bills} accounts={accounts} onSaveBill={saveBill} onPayment={saveBillPayment} onReschedule={rescheduleBill} onSkip={skipBill} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
               : activeNav === "Debt management"
                 ? <DebtWorkspace loans={loans} accounts={accounts} onSaveLoan={saveLoan} onPayment={saveLoanPayment} onCorrectPayment={correctPayment} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
                 : activeNav === "Investments"
