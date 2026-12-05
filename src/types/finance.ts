@@ -1,5 +1,6 @@
 export type MemberRole = "Owner" | "Partner" | "Teen account" | "Child savings";
 export type TransactionType = "income" | "expense";
+export type UserRole = "Admin" | "Member" | "Viewer";
 
 export type FamilyMember = {
   name: string;
