@@ -9,7 +9,8 @@ export const navItems = [
   { label: "Bills", route: "Bills", icon: "calendar" },
   { label: "Family", route: "Family", icon: "users" },
   { label: "Splits", route: "Splits", icon: "split" },
-  { label: "Reports", route: "Annual reports", icon: "chart" },
-  { label: "Categories", route: "Categories", icon: "tag" },
-  { label: "Settings", route: "Settings", icon: "settings" },
+    { label: "Reports", route: "Annual reports", icon: "chart" },
+    { label: "Categories", route: "Categories", icon: "tag" },
+    { label: "Notifications", route: "Notifications", icon: "bell" },
+    { label: "Settings", route: "Settings", icon: "settings" },
 ];

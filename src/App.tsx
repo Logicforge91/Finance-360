@@ -15,11 +15,12 @@ import DebtWorkspace from "./features/loans/DebtWorkspace.tsx";
 import InvestmentWorkspace from "./features/investments/InvestmentWorkspace.tsx";
 import ReportsWorkspace from "./features/reports/ReportsWorkspace.tsx";
 import CategoriesWorkspace from "./features/categories/CategoriesWorkspace.tsx";
+import NotificationsWorkspace from "./features/notifications/NotificationsWorkspace.tsx";
 import FeaturePlaceholder from "./components/common/FeaturePlaceholder.tsx";
-import Icon from "./components/ui/Icon.tsx";
-import { initialAccounts, initialAssets, initialBills, initialBudgets, initialCategories, initialExpenseSplits, initialFamilyWorkspace, initialGoals, initialLoans, initialTransactions } from "./data/financeData.ts";
+import ToastNotification from "./components/common/ToastNotification.tsx";
+import { initialAccounts, initialAssets, initialBills, initialBudgets, initialCategories, initialExpenseSplits, initialFamilyWorkspace, initialGoals, initialLoans, initialNotificationPreferences, initialTransactions } from "./data/financeData.ts";
 import navItems from "./data/navigation.ts";
-import type { Account, AccountDraft, AccountTransferDraft, Asset, AssetDraft, AssetTransactionDraft, AssetValuationDraft, Bill, BillDraft, BillOccurrence, BillPaymentDraft, Budget, BudgetDraft, Category, CategoryDraft, ExpenseSplitDraft, FamilyAccess, FamilyInvitationDraft, FamilyWorkspace as FamilyWorkspaceModel, Goal, GoalContribution, GoalDraft, Loan, LoanDraft, LoanPaymentDraft, SplitSettlementDraft, Transaction, UserRole } from "./types/finance.ts";
+import type { Account, AccountDraft, AccountTransferDraft, Asset, AssetDraft, AssetTransactionDraft, AssetValuationDraft, Bill, BillDraft, BillOccurrence, BillPaymentDraft, Budget, BudgetDraft, Category, CategoryDraft, ExpenseSplitDraft, FamilyAccess, FamilyInvitationDraft, FamilyWorkspace as FamilyWorkspaceModel, Goal, GoalContribution, GoalDraft, Loan, LoanDraft, LoanPaymentDraft, NotificationPreference, SplitSettlementDraft, Transaction, UserRole } from "./types/finance.ts";
 import { buildAccountTransferTransactions, reconcileAccount as reconcileAccountRecords, toggleAccountArchived, upsertAccount } from "./features/accounts/accountService.ts";
 import { upsertBudget } from "./features/budgets/budgetService.ts";
 import { appendGoalContribution, toggleGoalArchived, upsertGoal } from "./features/goals/goalService.ts";
@@ -30,6 +31,7 @@ import { recordBillPayment, rescheduleBillOccurrence, skipBillOccurrence, upsert
 import { inviteMember, resendInvitation, revokeInvitation, revokeMember, updateMemberAccess, updateWorkspaceSettings } from "./features/family/familyService.ts";
 import { addExpenseSplit, recordSplitSettlement } from "./features/expense-split/splitService.ts";
 import { renameCategoryLinks, selectAuthorizedCategoryTransactions, toggleCategoryArchived, upsertCategory } from "./features/categories/categoryService.ts";
+import { generateNotifications, selectAuthorizedNotifications } from "./features/notifications/notificationService.ts";
 
 function App() {
   const [authenticated, setAuthenticated] = useState(() => {
@@ -52,12 +54,16 @@ function App() {
   const [bills, setBills] = useState<Bill[]>(initialBills);
   const [expenseSplits, setExpenseSplits] = useState(initialExpenseSplits);
   const [familyWorkspace, setFamilyWorkspace] = useState<FamilyWorkspaceModel>(initialFamilyWorkspace);
+  const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreference[]>(initialNotificationPreferences);
+  const [readNotificationIds, setReadNotificationIds] = useState<string[]>([]);
   const [toast, setToast] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [role, setRole] = useState<UserRole>("Admin");
   const currentMemberId = role === "Admin" ? "member-alex" : role === "Member" ? "member-jamie" : "member-taylor";
   const monthLabel = useMemo(() => selectedMonth.split(" ")[0], [selectedMonth]);
-  const categoryVisibleTransactions = useMemo(() => selectAuthorizedCategoryTransactions(transactions, familyWorkspace.members.find((member) => member.id === currentMemberId)), [transactions, familyWorkspace.members, currentMemberId]);
+  const currentMember = useMemo(() => familyWorkspace.members.find((member) => member.id === currentMemberId), [familyWorkspace.members, currentMemberId]);
+  const categoryVisibleTransactions = useMemo(() => selectAuthorizedCategoryTransactions(transactions, currentMember), [transactions, currentMember]);
+  const visibleNotifications = useMemo(() => selectAuthorizedNotifications(generateNotifications({ bills, budgets, loans, goals, transactions, members: familyWorkspace.members, invitations: familyWorkspace.invitations, preferences: notificationPreferences }), currentMember).map((notification) => ({ ...notification, read: readNotificationIds.includes(notification.id) })), [bills, budgets, loans, goals, transactions, familyWorkspace.members, familyWorkspace.invitations, notificationPreferences, currentMember, readNotificationIds]);
 
   const announce = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2800); };
   const handleNav = (label: string) => { setActiveNav(label); setMobileNavOpen(false); };
@@ -129,6 +135,9 @@ function App() {
     }
   };
   const archiveCategory = (category: Category) => { setCategoryRecords((current) => toggleCategoryArchived(current, category.id)); };
+  const markNotificationRead = (id: string) => { if (!visibleNotifications.some((notification) => notification.id === id)) return; setReadNotificationIds((current) => current.includes(id) ? current : [...current, id]); };
+  const markAllNotificationsRead = () => { setReadNotificationIds((current) => [...new Set([...current, ...visibleNotifications.map((notification) => notification.id)])]); };
+  const updateNotificationPreference = (preference: NotificationPreference) => { setNotificationPreferences((current) => current.map((item) => item.type === preference.type ? preference : item)); };
   const activeCategoryOptions = useMemo(() => categoryRecords.filter((category) => !category.archived), [categoryRecords]);
 
   if (!authenticated) return <AuthFlow onAuthenticated={() => setAuthenticated(true)} />;
@@ -157,11 +166,13 @@ function App() {
                   ? <ReportsWorkspace transactions={transactions} budgets={budgets} goals={goals} members={familyWorkspace.members} currentRole={role} currentMemberId={currentMemberId} currency={familyWorkspace.settings.currency} announce={announce} />
                   : activeNav === "Categories"
                     ? <CategoriesWorkspace categories={categoryRecords} transactions={categoryVisibleTransactions} onSaveCategory={saveCategory} onArchiveCategory={archiveCategory} announce={announce} canMutate={role !== "Viewer"} />
+                  : activeNav === "Notifications"
+                    ? <NotificationsWorkspace notifications={visibleNotifications} preferences={notificationPreferences} onMarkRead={markNotificationRead} onMarkAllRead={markAllNotificationsRead} onUpdatePreference={updateNotificationPreference} onOpenRelated={(notification) => { if (notification.relatedRoute) handleNav(notification.relatedRoute); }} announce={announce} />
                   : activeNav === "Net worth"
                     ? <NetWorthWorkspace announce={announce} canMutate={role !== "Viewer"} />
                     : <FeaturePlaceholder label={activeNav} role={role} announce={announce} />;
 
-  return <><AppLayout activeNav={activeNav} navItems={navItems} role={role} theme={theme} sidebarCollapsed={sidebarCollapsed} mobileNavOpen={mobileNavOpen} onNavigate={handleNav} onToggleSidebar={() => setSidebarCollapsed((value) => !value)} onToggleMobileNav={setMobileNavOpen} onQuickAdd={() => setShowModal(true)} canMutate={role !== "Viewer"} onToggleTheme={() => setTheme((value) => value === "light" ? "dark" : "light")} onRoleChange={setRole} announce={announce}>{content}</AppLayout>{showModal && role !== "Viewer" && <AddTransactionModal accounts={accounts} categories={activeCategoryOptions} initialTransaction={editingTransaction} onClose={() => { setShowModal(false); setEditingTransaction(null); }} onAdd={saveTransaction} />}{toast && <div className="toast"><span className="toast-check"><Icon name="check" size={14} /></span>{toast}</div>}</>;
+  return <><AppLayout activeNav={activeNav} navItems={navItems} role={role} theme={theme} sidebarCollapsed={sidebarCollapsed} mobileNavOpen={mobileNavOpen} onNavigate={handleNav} onToggleSidebar={() => setSidebarCollapsed((value) => !value)} onToggleMobileNav={setMobileNavOpen} onQuickAdd={() => setShowModal(true)} canMutate={role !== "Viewer"} notificationCount={visibleNotifications.filter((notification) => !notification.read).length} onToggleTheme={() => setTheme((value) => value === "light" ? "dark" : "light")} onRoleChange={setRole} announce={announce}>{content}</AppLayout>{showModal && role !== "Viewer" && <AddTransactionModal accounts={accounts} categories={activeCategoryOptions} initialTransaction={editingTransaction} onClose={() => { setShowModal(false); setEditingTransaction(null); }} onAdd={saveTransaction} />}{toast && <ToastNotification message={toast} onDismiss={() => setToast("")} />}</>;
 }
 
 export default App;

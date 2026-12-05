@@ -18,6 +18,34 @@ export type Category = {
 
 export type CategoryDraft = Omit<Category, "id" | "archived">;
 
+export type NotificationType = "bill_due" | "budget_threshold" | "loan_due" | "goal_milestone" | "family_access" | "system";
+export type NotificationChannel = "in_app" | "email" | "push";
+
+export type NotificationPreference = {
+  type: NotificationType;
+  inApp: boolean;
+  email: boolean;
+  push: boolean;
+  threshold: number;
+  reminderDays: number;
+};
+
+export type FinanceNotification = {
+  id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  timestamp: string;
+  read: boolean;
+  channel: NotificationChannel;
+  relatedRoute?: string;
+  relatedRecordId?: string;
+  relatedLabel?: string;
+  visibility: "private" | "shared";
+  audienceMemberIds: string[];
+  dedupeKey: string;
+};
+
 export type FamilyMember = {
   name: string;
   role: string;

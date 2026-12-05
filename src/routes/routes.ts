@@ -11,5 +11,6 @@ export const routes = [
   { path: "/splits", label: "Splits", feature: "expense-split" },
   { path: "/reports", label: "Reports", feature: "reports" },
   { path: "/categories", label: "Categories", feature: "categories" },
+  { path: "/notifications", label: "Notifications", feature: "notifications" },
   { path: "/settings", label: "Settings", feature: "settings" },
 ] as const;
