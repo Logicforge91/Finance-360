@@ -10,17 +10,19 @@ import BudgetWorkspace from "./features/budgets/BudgetWorkspace.tsx";
 import GoalWorkspace from "./features/goals/GoalWorkspace.tsx";
 import FinancialCalendarView from "./features/bills/FinancialCalendarView.tsx";
 import DebtWorkspace from "./features/loans/DebtWorkspace.tsx";
+import InvestmentWorkspace from "./features/investments/InvestmentWorkspace.tsx";
 import ReportsWorkspace from "./features/reports/ReportsWorkspace.tsx";
 import FeaturePlaceholder from "./components/common/FeaturePlaceholder.tsx";
 import Icon from "./components/ui/Icon.tsx";
-import { initialAccounts, initialBudgets, initialGoals, initialLoans, initialTransactions } from "./data/financeData.ts";
+import { initialAccounts, initialAssets, initialBudgets, initialGoals, initialLoans, initialTransactions } from "./data/financeData.ts";
 import navItems from "./data/navigation.ts";
-import type { Account, AccountDraft, AccountTransferDraft, Budget, BudgetDraft, Goal, GoalContribution, GoalDraft, Loan, LoanDraft, LoanPaymentDraft, Transaction, UserRole } from "./types/finance.ts";
+import type { Account, AccountDraft, AccountTransferDraft, Asset, AssetDraft, AssetTransactionDraft, AssetValuationDraft, Budget, BudgetDraft, Goal, GoalContribution, GoalDraft, Loan, LoanDraft, LoanPaymentDraft, Transaction, UserRole } from "./types/finance.ts";
 import { buildAccountTransferTransactions, reconcileAccount as reconcileAccountRecords, toggleAccountArchived, upsertAccount } from "./features/accounts/accountService.ts";
 import { upsertBudget } from "./features/budgets/budgetService.ts";
 import { appendGoalContribution, toggleGoalArchived, upsertGoal } from "./features/goals/goalService.ts";
 import { buildImportedTransactionRecords, buildTransactionRecords, deleteTransactionRecords, updateTransactionRecords } from "./features/transactions/transactionService.ts";
 import { correctLoanPayment, recordLoanPayment, upsertLoan } from "./features/loans/loanService.ts";
+import { appendAssetTransaction, appendAssetValuation, upsertAsset } from "./features/investments/assetService.ts";
 
 function App() {
   const [authenticated, setAuthenticated] = useState(() => {
@@ -38,6 +40,7 @@ function App() {
   const [budgets, setBudgets] = useState<Budget[]>(initialBudgets);
   const [goals, setGoals] = useState<Goal[]>(initialGoals);
   const [loans, setLoans] = useState<Loan[]>(initialLoans);
+  const [assets, setAssets] = useState<Asset[]>(initialAssets);
   const [toast, setToast] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [role, setRole] = useState<UserRole>("Admin");
@@ -80,6 +83,9 @@ function App() {
   const saveLoan = (draft: LoanDraft, existingId?: string) => { setLoans((current) => upsertLoan(current, draft, existingId)); announce(existingId ? "Loan details updated" : "Loan added to your liabilities"); };
   const saveLoanPayment = (loanId: string, draft: LoanPaymentDraft) => { setLoans((current) => recordLoanPayment(current, loanId, draft)); };
   const correctPayment = (loanId: string, paymentId: string, draft: LoanPaymentDraft) => { setLoans((current) => correctLoanPayment(current, loanId, paymentId, draft)); };
+  const saveAsset = (draft: AssetDraft, existingId?: string) => { setAssets((current) => upsertAsset(current, draft, existingId)); announce(existingId ? "Asset details updated" : "Asset added to your inventory"); };
+  const saveAssetValuation = (assetId: string, draft: AssetValuationDraft) => { setAssets((current) => appendAssetValuation(current, assetId, draft)); };
+  const saveAssetTransaction = (assetId: string, draft: AssetTransactionDraft) => { setAssets((current) => appendAssetTransaction(current, assetId, draft)); };
 
   if (!authenticated) return <AuthFlow onAuthenticated={() => setAuthenticated(true)} />;
 
@@ -97,6 +103,8 @@ function App() {
               ? <FinancialCalendarView monthLabel={monthLabel} announce={announce} canMutate={role !== "Viewer"} />
               : activeNav === "Debt management"
                 ? <DebtWorkspace loans={loans} accounts={accounts} onSaveLoan={saveLoan} onPayment={saveLoanPayment} onCorrectPayment={correctPayment} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
+                : activeNav === "Investments"
+                  ? <InvestmentWorkspace assets={assets} accounts={accounts} onSaveAsset={saveAsset} onValuation={saveAssetValuation} onTransaction={saveAssetTransaction} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
                 : activeNav === "Annual reports"
                   ? <ReportsWorkspace announce={announce} canMutate={role !== "Viewer"} />
                   : activeNav === "Net worth"

@@ -1,4 +1,4 @@
-import type { Account, Budget, Goal, Loan, Transaction } from "../types/finance.ts";
+import type { Account, Asset, Budget, Goal, Loan, Transaction } from "../types/finance.ts";
 
 export const categories = [
   { label: "Home & utilities", amount: "₹1,940.00", percent: 36, color: "#f6a37e", icon: "home" },
@@ -39,6 +39,13 @@ export const initialLoans: Loan[] = [
   { id: "loan-home-mortgage", lender: "Horizon Bank", loanType: "Home loan", principal: 3450000, interestRate: 3.75, tenureMonths: 240, startDate: "2021-06-15", emi: 18500, dueDate: "2026-12-10", owner: "Family", visibility: "shared", status: "active", payments: [{ id: "loan-payment-home-1", date: "2026-11-10", amount: 18500, principal: 7200, interest: 11300, account: "Main checking", notes: "November EMI" }] },
   { id: "loan-auto", lender: "Toyota Financial", loanType: "Auto loan", principal: 1056000, interestRate: 5.2, tenureMonths: 60, startDate: "2024-04-07", emi: 42000, dueDate: "2026-12-01", owner: "Alex Morgan", visibility: "shared", status: "active", payments: [{ id: "loan-payment-auto-1", date: "2026-11-01", amount: 42000, principal: 29800, interest: 12200, account: "Main checking", notes: "November EMI" }] },
   { id: "loan-student", lender: "National Education Fund", loanType: "Education loan", principal: 320000, interestRate: 4.1, tenureMonths: 84, startDate: "2023-01-20", emi: 44280, dueDate: "2026-12-20", owner: "Alex Morgan", visibility: "private", status: "active", payments: [{ id: "loan-payment-student-1", date: "2026-11-20", amount: 44280, principal: 33180, interest: 11100, account: "Personal card", notes: "November repayment" }] },
+];
+
+export const initialAssets: Asset[] = [
+  { id: "asset-horizon-fund", assetType: "Mutual fund", name: "Horizon Balanced Fund", owner: "Alex Morgan", purchaseDate: "2024-02-15", cost: 300000, units: 250, valuationDate: "2026-12-01", currentValue: 345000, visibility: "shared", valuations: [{ id: "valuation-horizon-1", date: "2026-12-01", value: 345000, source: "manual", notes: "Quarterly statement" }, { id: "valuation-horizon-2", date: "2026-09-01", value: 326000, source: "manual", notes: "Statement review" }], transactions: [{ id: "asset-txn-horizon-1", date: "2024-02-15", type: "purchase", amount: 300000, units: 250, notes: "Initial investment" }] },
+  { id: "asset-family-fd", assetType: "Fixed deposit", name: "Family reserve FD", owner: "Family", purchaseDate: "2025-08-20", cost: 200000, valuationDate: "2026-11-20", currentValue: 215500, maturityDate: "2027-08-20", visibility: "shared", valuations: [{ id: "valuation-fd-1", date: "2026-11-20", value: 215500, source: "manual", notes: "Bank certificate" }], transactions: [{ id: "asset-txn-fd-1", date: "2025-08-20", type: "purchase", amount: 200000, notes: "12-month fixed deposit" }, { id: "asset-txn-fd-2", date: "2026-08-20", type: "income", amount: 15500, notes: "Accrued interest" }] },
+  { id: "asset-gold-coins", assetType: "Gold", name: "Family gold coins", owner: "Jamie Morgan", purchaseDate: "2023-10-05", cost: 120000, units: 40, valuationDate: "2026-12-03", currentValue: 141000, visibility: "shared", valuations: [{ id: "valuation-gold-1", date: "2026-12-03", value: 141000, source: "manual", notes: "Manual family estimate" }], transactions: [{ id: "asset-txn-gold-1", date: "2023-10-05", type: "purchase", amount: 120000, units: 40, notes: "Coins" }] },
+  { id: "asset-family-home", assetType: "Real estate", name: "Family home", owner: "Family", purchaseDate: "2021-05-12", cost: 6500000, visibility: "shared", valuations: [], transactions: [{ id: "asset-txn-home-1", date: "2021-05-12", type: "purchase", amount: 6500000, notes: "Purchase price" }] },
 ];
 
 export const familyMembers = [

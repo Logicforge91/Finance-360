@@ -139,6 +139,47 @@ export type Loan = {
 export type LoanDraft = Omit<Loan, "id" | "payments">;
 export type LoanPaymentDraft = Omit<LoanPayment, "id" | "estimated" | "corrected">;
 
+export type AssetType = "Equity" | "Mutual fund" | "Fixed deposit" | "Real estate" | "Gold" | "Vehicle" | "Other";
+export type AssetTransactionType = "purchase" | "sale" | "income" | "fee";
+
+export type AssetValuation = {
+  id: string;
+  date: string;
+  value: number;
+  source: "manual";
+  notes?: string;
+};
+
+export type AssetTransaction = {
+  id: string;
+  date: string;
+  type: AssetTransactionType;
+  amount: number;
+  units?: number;
+  realizedGain?: number;
+  notes?: string;
+};
+
+export type Asset = {
+  id: string;
+  assetType: AssetType;
+  name: string;
+  owner: string;
+  purchaseDate: string;
+  cost: number;
+  units?: number;
+  valuationDate?: string;
+  currentValue?: number;
+  maturityDate?: string;
+  visibility: "private" | "shared";
+  valuations: AssetValuation[];
+  transactions: AssetTransaction[];
+};
+
+export type AssetDraft = Omit<Asset, "id" | "valuations" | "transactions">;
+export type AssetValuationDraft = Omit<AssetValuation, "id" | "source">;
+export type AssetTransactionDraft = Omit<AssetTransaction, "id">;
+
 export type FinanceRoute = {
   label: string;
   path: string;

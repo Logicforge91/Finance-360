@@ -5,7 +5,7 @@ export const navItems = [
   { label: "Budgets", route: "Budgets", icon: "chart" },
   { label: "Goals", route: "Goals", icon: "sparkles" },
   { label: "Loans", route: "Debt management", icon: "card" },
-  { label: "Investments", route: "Net worth", icon: "trend" },
+  { label: "Investments", route: "Investments", icon: "trend" },
   { label: "Bills", route: "Financial calendar", icon: "calendar" },
   { label: "Family", route: "Family", icon: "users" },
   { label: "Splits", route: "Splits", icon: "split" },
