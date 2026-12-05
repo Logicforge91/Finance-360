@@ -105,6 +105,40 @@ export type GoalContribution = {
 
 export type GoalDraft = Omit<Goal, "id" | "contributions" | "archived">;
 
+export type LoanType = "Home loan" | "Auto loan" | "Education loan" | "Personal loan" | "Other";
+export type LoanStatus = "active" | "closed";
+
+export type LoanPayment = {
+  id: string;
+  date: string;
+  amount: number;
+  principal: number;
+  interest: number;
+  account: string;
+  notes?: string;
+  estimated?: boolean;
+  corrected?: boolean;
+};
+
+export type Loan = {
+  id: string;
+  lender: string;
+  loanType: LoanType;
+  principal: number;
+  interestRate: number;
+  tenureMonths: number;
+  startDate: string;
+  emi: number;
+  dueDate: string;
+  owner: string;
+  visibility: "private" | "shared";
+  status: LoanStatus;
+  payments: LoanPayment[];
+};
+
+export type LoanDraft = Omit<Loan, "id" | "payments">;
+export type LoanPaymentDraft = Omit<LoanPayment, "id" | "estimated" | "corrected">;
+
 export type FinanceRoute = {
   label: string;
   path: string;

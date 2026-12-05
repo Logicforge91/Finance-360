@@ -1,4 +1,4 @@
-import type { Account, Budget, Goal, Transaction } from "../types/finance.ts";
+import type { Account, Budget, Goal, Loan, Transaction } from "../types/finance.ts";
 
 export const categories = [
   { label: "Home & utilities", amount: "₹1,940.00", percent: 36, color: "#f6a37e", icon: "home" },
@@ -33,6 +33,12 @@ export const initialGoals: Goal[] = [
   { id: "goal-emergency-fund", name: "Emergency fund", target: 120000, deadline: "2027-06-30", icon: "shield", owner: "Family", visibility: "shared", contributions: [{ id: "goal-contribution-1", amount: 48000, type: "earmark", date: "2026-08-05", linkedAccount: "Main checking", notes: "Initial safety buffer" }, { id: "goal-contribution-2", amount: 36000, type: "deposit", date: "2026-10-01", linkedAccount: "Main checking", notes: "Monthly deposit" }] },
   { id: "goal-family-trip", name: "Family trip", target: 80000, deadline: "2027-03-15", icon: "sparkles", owner: "Family", visibility: "shared", contributions: [{ id: "goal-contribution-3", amount: 32000, type: "earmark", date: "2026-07-12", linkedAccount: "Cash wallet", notes: "Travel fund earmark" }, { id: "goal-contribution-4", amount: 12000, type: "deposit", date: "2026-09-15", linkedAccount: "Main checking", notes: "September contribution" }] },
   { id: "goal-school-fund", name: "School fund", target: 30000, deadline: "2026-12-31", icon: "book", owner: "Alex Morgan", visibility: "shared", contributions: [{ id: "goal-contribution-5", amount: 30000, type: "deposit", date: "2026-11-01", linkedAccount: "Family card", notes: "Fully funded" }] },
+];
+
+export const initialLoans: Loan[] = [
+  { id: "loan-home-mortgage", lender: "Horizon Bank", loanType: "Home loan", principal: 3450000, interestRate: 3.75, tenureMonths: 240, startDate: "2021-06-15", emi: 18500, dueDate: "2026-12-10", owner: "Family", visibility: "shared", status: "active", payments: [{ id: "loan-payment-home-1", date: "2026-11-10", amount: 18500, principal: 7200, interest: 11300, account: "Main checking", notes: "November EMI" }] },
+  { id: "loan-auto", lender: "Toyota Financial", loanType: "Auto loan", principal: 1056000, interestRate: 5.2, tenureMonths: 60, startDate: "2024-04-07", emi: 42000, dueDate: "2026-12-01", owner: "Alex Morgan", visibility: "shared", status: "active", payments: [{ id: "loan-payment-auto-1", date: "2026-11-01", amount: 42000, principal: 29800, interest: 12200, account: "Main checking", notes: "November EMI" }] },
+  { id: "loan-student", lender: "National Education Fund", loanType: "Education loan", principal: 320000, interestRate: 4.1, tenureMonths: 84, startDate: "2023-01-20", emi: 44280, dueDate: "2026-12-20", owner: "Alex Morgan", visibility: "private", status: "active", payments: [{ id: "loan-payment-student-1", date: "2026-11-20", amount: 44280, principal: 33180, interest: 11100, account: "Personal card", notes: "November repayment" }] },
 ];
 
 export const familyMembers = [

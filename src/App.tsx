@@ -13,13 +13,14 @@ import DebtWorkspace from "./features/loans/DebtWorkspace.tsx";
 import ReportsWorkspace from "./features/reports/ReportsWorkspace.tsx";
 import FeaturePlaceholder from "./components/common/FeaturePlaceholder.tsx";
 import Icon from "./components/ui/Icon.tsx";
-import { initialAccounts, initialBudgets, initialGoals, initialTransactions } from "./data/financeData.ts";
+import { initialAccounts, initialBudgets, initialGoals, initialLoans, initialTransactions } from "./data/financeData.ts";
 import navItems from "./data/navigation.ts";
-import type { Account, AccountDraft, AccountTransferDraft, Budget, BudgetDraft, Goal, GoalContribution, GoalDraft, Transaction, UserRole } from "./types/finance.ts";
+import type { Account, AccountDraft, AccountTransferDraft, Budget, BudgetDraft, Goal, GoalContribution, GoalDraft, Loan, LoanDraft, LoanPaymentDraft, Transaction, UserRole } from "./types/finance.ts";
 import { buildAccountTransferTransactions, reconcileAccount as reconcileAccountRecords, toggleAccountArchived, upsertAccount } from "./features/accounts/accountService.ts";
 import { upsertBudget } from "./features/budgets/budgetService.ts";
 import { appendGoalContribution, toggleGoalArchived, upsertGoal } from "./features/goals/goalService.ts";
 import { buildImportedTransactionRecords, buildTransactionRecords, deleteTransactionRecords, updateTransactionRecords } from "./features/transactions/transactionService.ts";
+import { correctLoanPayment, recordLoanPayment, upsertLoan } from "./features/loans/loanService.ts";
 
 function App() {
   const [authenticated, setAuthenticated] = useState(() => {
@@ -36,6 +37,7 @@ function App() {
   const [accounts, setAccounts] = useState<Account[]>(initialAccounts);
   const [budgets, setBudgets] = useState<Budget[]>(initialBudgets);
   const [goals, setGoals] = useState<Goal[]>(initialGoals);
+  const [loans, setLoans] = useState<Loan[]>(initialLoans);
   const [toast, setToast] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [role, setRole] = useState<UserRole>("Admin");
@@ -75,6 +77,9 @@ function App() {
   const saveGoal = (draft: GoalDraft, existingId?: string) => { setGoals((current) => upsertGoal(current, draft, existingId)); announce(existingId ? "Savings goal updated" : "Savings goal created"); };
   const addGoalContribution = (goalId: string, contribution: Omit<GoalContribution, "id">) => { setGoals((current) => appendGoalContribution(current, goalId, contribution)); };
   const archiveGoal = (goal: Goal) => { if (!goal.archived && !window.confirm("Archive this completed goal? Its contribution history will stay available.")) return; setGoals((current) => toggleGoalArchived(current, goal.id)); announce(goal.archived ? "Goal restored" : "Completed goal archived"); };
+  const saveLoan = (draft: LoanDraft, existingId?: string) => { setLoans((current) => upsertLoan(current, draft, existingId)); announce(existingId ? "Loan details updated" : "Loan added to your liabilities"); };
+  const saveLoanPayment = (loanId: string, draft: LoanPaymentDraft) => { setLoans((current) => recordLoanPayment(current, loanId, draft)); };
+  const correctPayment = (loanId: string, paymentId: string, draft: LoanPaymentDraft) => { setLoans((current) => correctLoanPayment(current, loanId, paymentId, draft)); };
 
   if (!authenticated) return <AuthFlow onAuthenticated={() => setAuthenticated(true)} />;
 
@@ -91,7 +96,7 @@ function App() {
             : activeNav === "Financial calendar"
               ? <FinancialCalendarView monthLabel={monthLabel} announce={announce} canMutate={role !== "Viewer"} />
               : activeNav === "Debt management"
-                ? <DebtWorkspace announce={announce} canMutate={role !== "Viewer"} />
+                ? <DebtWorkspace loans={loans} accounts={accounts} onSaveLoan={saveLoan} onPayment={saveLoanPayment} onCorrectPayment={correctPayment} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
                 : activeNav === "Annual reports"
                   ? <ReportsWorkspace announce={announce} canMutate={role !== "Viewer"} />
                   : activeNav === "Net worth"
