@@ -3,6 +3,20 @@ export type TransactionType = "income" | "expense" | "refund" | "transfer";
 export type TransactionStatus = "posted" | "pending" | "needs_review";
 export type UserRole = "Admin" | "Member" | "Viewer";
 export type AccountType = "cash" | "bank" | "joint" | "wallet" | "credit_card";
+export type CategoryType = "income" | "expense";
+
+export type Category = {
+  id: string;
+  name: string;
+  type: CategoryType;
+  icon: string;
+  color: string;
+  parentId?: string;
+  scope: string;
+  archived?: boolean;
+};
+
+export type CategoryDraft = Omit<Category, "id" | "archived">;
 
 export type FamilyMember = {
   name: string;
