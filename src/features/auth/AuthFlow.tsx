@@ -2,13 +2,16 @@ import React, { useEffect, useState } from "react";
 import AuthLayout from "../../layouts/AuthLayout.tsx";
 import Icon from "../../components/ui/Icon.tsx";
 import { cn } from "../../utils/classNames.ts";
+import { createAccount, loginUser, registerUser, updateWorkspaceSettings } from "../../services/api/financeApi.ts";
+import type { ApiSession } from "../../services/api/client.ts";
+import { setApiSession } from "../../services/api/client.ts";
 
-type AuthStage = "signin" | "register" | "recovery" | "mfa" | "onboarding";
+type AuthStage = "signin" | "register" | "recovery" | "onboarding";
 type RecoveryStep = "request" | "reset";
 type OnboardingStep = "family" | "preferences" | "account";
 
 type AuthFlowProps = {
-  onAuthenticated: () => void;
+  onAuthenticated: (session: ApiSession) => void;
 };
 
 const initialForm = {
@@ -17,7 +20,7 @@ const initialForm = {
   password: "",
   confirmation: "",
   invitationToken: "",
-  familyName: "Morgan family",
+  familyName: "",
   currency: "INR",
   dateFormat: "DD/MM/YYYY",
   accountName: "",
@@ -31,9 +34,8 @@ function AuthFlow({ onAuthenticated }: AuthFlowProps) {
   const [recoveryStep, setRecoveryStep] = useState<RecoveryStep>("request");
   const [onboardingStep, setOnboardingStep] = useState<OnboardingStep>("family");
   const [familyMode, setFamilyMode] = useState<"create" | "join">("create");
-  const [verificationCode, setVerificationCode] = useState("");
-  const [expiresIn, setExpiresIn] = useState(300);
   const [pending, setPending] = useState(false);
+  const [pendingSession, setPendingSession] = useState<ApiSession | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -51,12 +53,6 @@ function AuthFlow({ onAuthenticated }: AuthFlowProps) {
     try { sessionStorage.setItem("finance360-onboarding-draft", JSON.stringify(form)); } catch { /* no-op */ }
   }, [form, stage]);
 
-  useEffect(() => {
-    if (stage !== "mfa") return;
-    const timer = window.setInterval(() => setExpiresIn((value) => Math.max(0, value - 1)), 1000);
-    return () => window.clearInterval(timer);
-  }, [stage]);
-
   const updateForm = (key: keyof typeof initialForm, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
     setError("");
@@ -72,7 +68,7 @@ function AuthFlow({ onAuthenticated }: AuthFlowProps) {
 
   const validateEmail = (email: string) => /^\S+@\S+\.\S+$/.test(email.trim());
 
-  const submitAuth = (event: React.FormEvent) => {
+  const submitAuth = async (event: React.FormEvent) => {
     event.preventDefault();
     if (pending) return;
     setError("");
@@ -85,18 +81,23 @@ function AuthFlow({ onAuthenticated }: AuthFlowProps) {
       return;
     }
     setPending(true);
-    window.setTimeout(() => {
-      setPending(false);
+    try {
       if (stage === "register") {
+        const nextSession = await registerUser({ name: form.name.trim(), email: form.email.trim(), password: form.password, familyName: form.familyName.trim(), currency: form.currency });
+        setApiSession(nextSession);
+        setPendingSession(nextSession);
         setNotice("Account created. Let's set up your family workspace.");
         setOnboardingStep("family");
         setStage("onboarding");
       } else {
-        setExpiresIn(300);
-        setNotice("We sent a one-time verification code to your email.");
-        setStage("mfa");
+        const nextSession = await loginUser({ email: form.email.trim(), password: form.password });
+        onAuthenticated(nextSession);
       }
-    }, 450);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "We couldn't complete that request.");
+    } finally {
+      setPending(false);
+    }
   };
 
   const submitRecovery = (event: React.FormEvent) => {
@@ -125,31 +126,6 @@ function AuthFlow({ onAuthenticated }: AuthFlowProps) {
     setStage("signin");
   };
 
-  const submitMfa = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (pending) return;
-    if (expiresIn === 0 || verificationCode.length !== 6) {
-      setError(expiresIn === 0 ? "That verification code has expired. Request a new one." : "Enter the 6-digit verification code.");
-      return;
-    }
-    if (verificationCode !== "123456") {
-      setError("We couldn't verify that code. Try again.");
-      return;
-    }
-    setPending(true);
-    window.setTimeout(() => {
-      sessionStorage.setItem("finance360-authenticated", "true");
-      onAuthenticated();
-    }, 350);
-  };
-
-  const resendCode = () => {
-    setVerificationCode("");
-    setExpiresIn(300);
-    setError("");
-    setNotice("A new verification code was sent. It expires in 5 minutes.");
-  };
-
   const validateOnboardingStep = () => {
     if (onboardingStep === "family") {
       if (familyMode === "create" && !form.familyName.trim()) {
@@ -172,29 +148,43 @@ function AuthFlow({ onAuthenticated }: AuthFlowProps) {
     return true;
   };
 
-  const nextOnboardingStep = () => {
+  const nextOnboardingStep = async () => {
     if (!validateOnboardingStep()) return;
     setError("");
     if (onboardingStep === "family") setOnboardingStep("preferences");
     else if (onboardingStep === "preferences") setOnboardingStep("account");
     else {
+      if (!pendingSession) {
+        setError("Your onboarding session expired. Please sign in again.");
+        return;
+      }
+      setPending(true);
       try {
+        setApiSession(pendingSession);
+        await updateWorkspaceSettings(pendingSession, { currency: form.currency, name: form.familyName.trim() });
+        await createAccount(pendingSession, { name: form.accountName.trim(), type: accountTypeToApi(form.accountType), openingBalance: "0", openingDate: new Date().toISOString().slice(0, 10), currency: form.currency, visibility: "shared" });
         sessionStorage.removeItem("finance360-onboarding-draft");
-        sessionStorage.setItem("finance360-authenticated", "true");
-      } catch { /* no-op */ }
-      onAuthenticated();
+        onAuthenticated(pendingSession);
+      } catch (requestError) {
+        setError(requestError instanceof Error ? requestError.message : "We couldn't finish workspace setup.");
+      } finally {
+        setPending(false);
+      }
     }
   };
 
   const skipAccount = () => {
+    if (!pendingSession) {
+      setError("Your onboarding session expired. Please sign in again.");
+      return;
+    }
     try {
       sessionStorage.removeItem("finance360-onboarding-draft");
-      sessionStorage.setItem("finance360-authenticated", "true");
     } catch { /* no-op */ }
-    onAuthenticated();
+    onAuthenticated(pendingSession);
   };
 
-  return <AuthLayout><div className="auth-shell"><aside className="auth-brand-panel"><div className="brand-lockup auth-brand-lockup"><div className="brand-mark"><span /><span /><span /></div><div><strong>Finance<span>360</span></strong><small>Family finance hub</small></div></div><div className="auth-brand-copy"><span className="eyebrow">Money, together</span><h1>Give your family a clearer financial future.</h1><p>One calm place for shared goals, everyday spending, and the decisions that matter.</p><div className="auth-trust-list"><span><Icon name="check" size={14} /> Private by default</span><span><Icon name="check" size={14} /> Built for family roles</span><span><Icon name="check" size={14} /> INR-ready reporting</span></div></div><small className="auth-brand-footer">Secure workspace entry · Private by default</small></aside><main className="auth-main"><div className="auth-card"><div className="auth-mobile-brand"><div className="brand-mark"><span /><span /><span /></div><strong>Finance<span>360</span></strong></div>{stage === "signin" && <SignInForm form={form} updateForm={updateForm} showPassword={showPassword} setShowPassword={setShowPassword} pending={pending} error={error} notice={notice} submitAuth={submitAuth} goTo={goTo} onDemo={() => { updateForm("email", "demo@finance360.app"); updateForm("password", "Welcome123!"); setNotice("Demo details loaded. Continue to sign in."); }} />}{stage === "register" && <RegisterForm form={form} updateForm={updateForm} showPassword={showPassword} setShowPassword={setShowPassword} pending={pending} error={error} notice={notice} submitAuth={submitAuth} goTo={goTo} />}{stage === "recovery" && <RecoveryForm form={form} updateForm={updateForm} showPassword={showPassword} setShowPassword={setShowPassword} recoveryStep={recoveryStep} pending={pending} error={error} notice={notice} submitRecovery={submitRecovery} goTo={goTo} />}{stage === "mfa" && <MfaForm code={verificationCode} setCode={setVerificationCode} expiresIn={expiresIn} pending={pending} error={error} notice={notice} submitMfa={submitMfa} resendCode={resendCode} goTo={() => goTo("signin")} />}{stage === "onboarding" && <OnboardingForm step={onboardingStep} form={form} updateForm={updateForm} familyMode={familyMode} setFamilyMode={setFamilyMode} error={error} notice={notice} nextStep={nextOnboardingStep} skipAccount={skipAccount} />}</div></main></div></AuthLayout>;
+  return <AuthLayout><div className="auth-shell"><aside className="auth-brand-panel"><div className="brand-lockup auth-brand-lockup"><div className="brand-mark"><span /><span /><span /></div><div><strong>Finance<span>360</span></strong><small>Family finance hub</small></div></div><div className="auth-brand-copy"><span className="eyebrow">Money, together</span><h1>Give your family a clearer financial future.</h1><p>One calm place for shared goals, everyday spending, and the decisions that matter.</p><div className="auth-trust-list"><span><Icon name="check" size={14} /> Private by default</span><span><Icon name="check" size={14} /> Built for family roles</span><span><Icon name="check" size={14} /> INR-ready reporting</span></div></div><small className="auth-brand-footer">Secure workspace entry · Private by default</small></aside><main className="auth-main"><div className="auth-card"><div className="auth-mobile-brand"><div className="brand-mark"><span /><span /><span /></div><strong>Finance<span>360</span></strong></div>{stage === "signin" && <SignInForm form={form} updateForm={updateForm} showPassword={showPassword} setShowPassword={setShowPassword} pending={pending} error={error} notice={notice} submitAuth={submitAuth} goTo={goTo} />}{stage === "register" && <RegisterForm form={form} updateForm={updateForm} showPassword={showPassword} setShowPassword={setShowPassword} pending={pending} error={error} notice={notice} submitAuth={submitAuth} goTo={goTo} />}{stage === "recovery" && <RecoveryForm form={form} updateForm={updateForm} showPassword={showPassword} setShowPassword={setShowPassword} recoveryStep={recoveryStep} pending={pending} error={error} notice={notice} submitRecovery={submitRecovery} goTo={goTo} />}{stage === "onboarding" && <OnboardingForm step={onboardingStep} form={form} updateForm={updateForm} familyMode={familyMode} setFamilyMode={setFamilyMode} error={error} notice={notice} nextStep={nextOnboardingStep} skipAccount={skipAccount} />}</div></main></div></AuthLayout>;
 }
 
 function Field({ label, value, onChange, type = "text", placeholder, autoComplete, children }: any) {
@@ -214,12 +204,12 @@ function AuthMessage({ error, notice }: any) {
   return <>{error && <div className="auth-message auth-error" role="alert"><Icon name="warning" size={15} />{error}</div>}{notice && !error && <div className="auth-message auth-notice" role="status"><Icon name="check" size={15} />{notice}</div>}</>;
 }
 
-function SignInForm({ form, updateForm, showPassword, setShowPassword, pending, error, notice, submitAuth, goTo, onDemo }: any) {
-  return <><AuthHeader eyebrow="Welcome back" title="Sign in to your workspace" description="Use your verified email to continue to your permitted family workspace." /><form className="auth-form" onSubmit={submitAuth}><Field label="Email address" value={form.email} onChange={(value: string) => updateForm("email", value)} type="email" placeholder="you@example.com" autoComplete="email" /><PasswordField label="Password" value={form.password} onChange={(value: string) => updateForm("password", value)} showPassword={showPassword} setShowPassword={setShowPassword} autoComplete="current-password" /><div className="auth-row"><label className="check-field"><input type="checkbox" /> <span>Remember this device</span></label><button type="button" className="text-button auth-link" onClick={() => goTo("recovery")}>Forgot password?</button></div><AuthMessage error={error} notice={notice} /><button className="primary-button auth-submit" disabled={pending}>{pending ? "Checking details…" : "Sign in"}</button></form><div className="auth-divider"><span>or</span></div><button className="outline-button auth-demo" onClick={onDemo}><Icon name="sparkles" size={15} /> Use demo account</button><p className="auth-switch">New to finance360? <button className="text-button auth-link" onClick={() => goTo("register")}>Create an account</button></p></>;
+function SignInForm({ form, updateForm, showPassword, setShowPassword, pending, error, notice, submitAuth, goTo }: any) {
+  return <><AuthHeader eyebrow="Welcome back" title="Sign in to your workspace" description="Use your verified email to continue to your permitted family workspace." /><form className="auth-form" onSubmit={submitAuth}><Field label="Email address" value={form.email} onChange={(value: string) => updateForm("email", value)} type="email" placeholder="you@example.com" autoComplete="email" /><PasswordField label="Password" value={form.password} onChange={(value: string) => updateForm("password", value)} showPassword={showPassword} setShowPassword={setShowPassword} autoComplete="current-password" /><div className="auth-row"><label className="check-field"><input type="checkbox" /> <span>Remember this device</span></label><button type="button" className="text-button auth-link" onClick={() => goTo("recovery")}>Forgot password?</button></div><AuthMessage error={error} notice={notice} /><button className="primary-button auth-submit" disabled={pending}>{pending ? "Checking details…" : "Sign in"}</button></form><p className="auth-switch">New to finance360? <button className="text-button auth-link" onClick={() => goTo("register")}>Create an account</button></p></>;
 }
 
 function RegisterForm({ form, updateForm, showPassword, setShowPassword, pending, error, notice, submitAuth, goTo }: any) {
-  return <><AuthHeader eyebrow="Get started" title="Create your family account" description="Start with one secure login, then invite the people you trust." /><form className="auth-form" onSubmit={submitAuth}><Field label="Your name" value={form.name} onChange={(value: string) => updateForm("name", value)} placeholder="Alex Morgan" autoComplete="name" /><Field label="Email address" value={form.email} onChange={(value: string) => updateForm("email", value)} type="email" placeholder="you@example.com" autoComplete="email" /><PasswordField label="Password" value={form.password} onChange={(value: string) => updateForm("password", value)} showPassword={showPassword} setShowPassword={setShowPassword} autoComplete="new-password" /><Field label="Confirm password" value={form.confirmation} onChange={(value: string) => updateForm("confirmation", value)} type={showPassword ? "text" : "password"} placeholder="Repeat your password" autoComplete="new-password" /><div className="verification-status"><span className="status-dot" /> Email verification required after registration</div><AuthMessage error={error} notice={notice} /><button className="primary-button auth-submit" disabled={pending}>{pending ? "Creating account…" : "Create account"}</button></form><p className="auth-switch">Already have an account? <button className="text-button auth-link" onClick={() => goTo("signin")}>Sign in</button></p></>;
+  return <><AuthHeader eyebrow="Get started" title="Create your family account" description="Start with one secure login, then invite the people you trust." /><form className="auth-form" onSubmit={submitAuth}><Field label="Your name" value={form.name} onChange={(value: string) => updateForm("name", value)} placeholder="Your name" autoComplete="name" /><Field label="Email address" value={form.email} onChange={(value: string) => updateForm("email", value)} type="email" placeholder="you@example.com" autoComplete="email" /><Field label="Family name" value={form.familyName} onChange={(value: string) => updateForm("familyName", value)} placeholder="Your family workspace" autoComplete="organization" /><PasswordField label="Password" value={form.password} onChange={(value: string) => updateForm("password", value)} showPassword={showPassword} setShowPassword={setShowPassword} autoComplete="new-password" /><Field label="Confirm password" value={form.confirmation} onChange={(value: string) => updateForm("confirmation", value)} type={showPassword ? "text" : "password"} placeholder="Repeat your password" autoComplete="new-password" /><div className="verification-status"><span className="status-dot" /> Email verification can be added when email delivery is connected</div><AuthMessage error={error} notice={notice} /><button className="primary-button auth-submit" disabled={pending}>{pending ? "Creating account…" : "Create account"}</button></form><p className="auth-switch">Already have an account? <button className="text-button auth-link" onClick={() => goTo("signin")}>Sign in</button></p></>;
 }
 
 function RecoveryForm({ form, updateForm, showPassword, setShowPassword, recoveryStep, pending, error, notice, submitRecovery, goTo }: any) {
@@ -234,11 +224,18 @@ function MfaForm({ code, setCode, expiresIn, pending, error, notice, submitMfa, 
 
 function OnboardingForm({ step, form, updateForm, familyMode, setFamilyMode, error, notice, nextStep, skipAccount }: any) {
   const steps = ["family", "preferences", "account"];
-  return <><div className="onboarding-progress"><span>Workspace setup</span><strong>{steps.indexOf(step) + 1} of 3</strong><div><i style={{ width: ((steps.indexOf(step) + 1) / 3) * 100 + "%" }} /></div></div><AuthHeader eyebrow="First-time setup" title={step === "family" ? "Set up your family space" : step === "preferences" ? "Choose your preferences" : "Add your first account"} description={step === "family" ? "Create a new family or join one with an invitation." : step === "preferences" ? "These defaults shape your dashboard and reports." : "Start with one account. You can connect more later."} />{step === "family" && <div className="onboarding-form"><div className="choice-grid"><button className={cn("choice-card", familyMode === "create" && "selected")} onClick={() => setFamilyMode("create")}><Icon name="users" size={18} /><strong>Create a family</strong><span>Start a shared workspace</span></button><button className={cn("choice-card", familyMode === "join" && "selected")} onClick={() => setFamilyMode("join")}><Icon name="mail" size={18} /><strong>Join a family</strong><span>Use an invitation token</span></button></div>{familyMode === "create" ? <Field label="Family name" value={form.familyName} onChange={(value: string) => updateForm("familyName", value)} placeholder="Morgan family" /> : <Field label="Invitation token" value={form.invitationToken} onChange={(value: string) => updateForm("invitationToken", value)} placeholder="Paste your invitation token" autoComplete="off" />}<OnboardingActions onNext={nextStep} /> <AuthMessage error={error} notice={notice} /></div>}{step === "preferences" && <div className="onboarding-form"><Field label="Currency" value={form.currency} onChange={(value: string) => updateForm("currency", value)}><Icon name="chevron" size={14} /></Field><Field label="Date format" value={form.dateFormat} onChange={(value: string) => updateForm("dateFormat", value)}><Icon name="chevron" size={14} /></Field><div className="preference-note"><Icon name="check" size={15} /><span>We’ll use Indian digit grouping and two decimals for financial values.</span></div><OnboardingActions onNext={nextStep} onBack={() => {}} showBack={false} /><AuthMessage error={error} notice={notice} /></div>}{step === "account" && <div className="onboarding-form"><Field label="Account name" value={form.accountName} onChange={(value: string) => updateForm("accountName", value)} placeholder="Main checking" /><Field label="Account type" value={form.accountType} onChange={(value: string) => updateForm("accountType", value)}><Icon name="chevron" size={14} /></Field><AuthMessage error={error} notice={notice} /><div className="onboarding-actions"><button className="outline-button" onClick={skipAccount}>Skip for now</button><button className="primary-button" onClick={nextStep}>Open dashboard <Icon name="arrowUpRight" size={15} /></button></div></div>}</>;
+  return <><div className="onboarding-progress"><span>Workspace setup</span><strong>{steps.indexOf(step) + 1} of 3</strong><div><i style={{ width: ((steps.indexOf(step) + 1) / 3) * 100 + "%" }} /></div></div><AuthHeader eyebrow="First-time setup" title={step === "family" ? "Set up your family space" : step === "preferences" ? "Choose your preferences" : "Add your first account"} description={step === "family" ? "Create a new family or join one with an invitation." : step === "preferences" ? "These defaults shape your dashboard and reports." : "Start with one account. You can connect more later."} />{step === "family" && <div className="onboarding-form"><div className="choice-grid"><button className={cn("choice-card", familyMode === "create" && "selected")} onClick={() => setFamilyMode("create")}><Icon name="users" size={18} /><strong>Create a family</strong><span>Start a shared workspace</span></button><button className={cn("choice-card", familyMode === "join" && "selected")} onClick={() => setFamilyMode("join")}><Icon name="mail" size={18} /><strong>Join a family</strong><span>Use an invitation token</span></button></div>{familyMode === "create" ? <Field label="Family name" value={form.familyName} onChange={(value: string) => updateForm("familyName", value)} placeholder="Your family workspace" /> : <Field label="Invitation token" value={form.invitationToken} onChange={(value: string) => updateForm("invitationToken", value)} placeholder="Paste your invitation token" autoComplete="off" />}<OnboardingActions onNext={nextStep} /> <AuthMessage error={error} notice={notice} /></div>}{step === "preferences" && <div className="onboarding-form"><Field label="Currency" value={form.currency} onChange={(value: string) => updateForm("currency", value)}><Icon name="chevron" size={14} /></Field><Field label="Date format" value={form.dateFormat} onChange={(value: string) => updateForm("dateFormat", value)}><Icon name="chevron" size={14} /></Field><div className="preference-note"><Icon name="check" size={15} /><span>We’ll use Indian digit grouping and two decimals for financial values.</span></div><OnboardingActions onNext={nextStep} onBack={() => {}} showBack={false} /><AuthMessage error={error} notice={notice} /></div>}{step === "account" && <div className="onboarding-form"><Field label="Account name" value={form.accountName} onChange={(value: string) => updateForm("accountName", value)} placeholder="Account name" /><Field label="Account type" value={form.accountType} onChange={(value: string) => updateForm("accountType", value)}><Icon name="chevron" size={14} /></Field><AuthMessage error={error} notice={notice} /><div className="onboarding-actions"><button className="outline-button" onClick={skipAccount}>Skip for now</button><button className="primary-button" onClick={nextStep}>Open dashboard <Icon name="arrowUpRight" size={15} /></button></div></div>}</>;
 }
 
 function OnboardingActions({ onNext, showBack = false }: any) {
   return <div className="onboarding-actions">{showBack && <button className="outline-button">Back</button>}<button className="primary-button" onClick={onNext}>Continue <Icon name="arrowUpRight" size={15} /></button></div>;
+}
+
+function accountTypeToApi(value: string) {
+  if (value === "Credit card") return "credit_card";
+  if (value === "Cash wallet") return "wallet";
+  if (value === "Investment account") return "bank";
+  return "bank";
 }
 
 export default AuthFlow;

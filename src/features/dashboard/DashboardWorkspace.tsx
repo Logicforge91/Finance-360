@@ -5,7 +5,6 @@ import PageIntro from "../../components/layout/PageIntro.tsx";
 import FamilyWorkspace from "./FamilyWorkspace.tsx";
 import MetricCard from "./MetricCard.tsx";
 import TransactionRow from "../transactions/TransactionRow.tsx";
-import { categories } from "../../data/financeData.ts";
 import type { Bill, Budget, Goal, Transaction, WorkspaceMember } from "../../types/finance.ts";
 import { formatCurrency } from "../../utils/formatCurrency.ts";
 import { cn } from "../../utils/classNames.ts";
@@ -58,8 +57,8 @@ export default function DashboardWorkspace({ monthLabel, period, setPeriod, sele
       totals.set(transaction.category, Math.max(0, (totals.get(transaction.category) || 0) + amount));
     });
     return [...totals.entries()].filter(([, amount]) => amount > 0).sort((left, right) => right[1] - left[1]).slice(0, 4).map(([label, amount]) => {
-      const preset = categories.find((category) => category.label === label);
-      return { label, amount, percent: expenses > 0 ? Math.round((amount / expenses) * 100) : 0, color: preset?.color || "#0F766E", icon: preset?.icon || "tag" };
+      const preset = categoryVisual(label);
+      return { label, amount, percent: expenses > 0 ? Math.round((amount / expenses) * 100) : 0, color: preset.color, icon: preset.icon };
     });
   }, [filteredTransactions, expenses]);
   const budgetRows = useMemo(() => budgets.flatMap((budget) => budget.allocations.map((allocation) => {
@@ -108,3 +107,8 @@ function UpcomingItem({ day, month, title, meta, amount, color }: { day: string;
 function addDays(value: string, days: number) { const date = new Date(`${value}T00:00:00`); date.setDate(date.getDate() + days); return date.toISOString().slice(0, 10); }
 function monthShort(value: string) { return new Intl.DateTimeFormat("en-IN", { month: "short" }).format(new Date(`${value}T00:00:00`)).toUpperCase(); }
 function NetWorthChart() { return <svg className="networth-chart" viewBox="0 0 740 160" preserveAspectRatio="none" role="img" aria-label="Net worth trend chart"><path d="M0 138 C45 136 67 132 102 124 S151 116 183 118 S224 105 260 100 S302 103 340 86 S380 92 423 76 S470 73 505 61 S556 64 598 46 S645 42 678 27 S713 32 740 12" fill="none" stroke="#4ba997" strokeWidth="3" /></svg>; }
+
+function categoryVisual(label: string) {
+  const index = Array.from(label).reduce((total, character) => total + character.charCodeAt(0), 0);
+  return { color: ["#0F766E", "#6366F1", "#F59E0B", "#16A34A"][index % 4], icon: "tag" };
+}

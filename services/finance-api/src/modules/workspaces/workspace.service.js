@@ -20,6 +20,18 @@ export function listWorkspaceMembers({ workspace, member }) {
   return { data: workspace.members.map(presentMember) };
 }
 
+export function updateWorkspaceSettings({ workspace, member, store }, value) {
+  if (!member.isOwner) throw HttpError.forbidden("Only the workspace owner can change settings");
+  const name = value.name === undefined ? workspace.name : String(value.name || "").trim();
+  const currency = value.currency === undefined ? workspace.currency : String(value.currency || "").trim().toUpperCase();
+  if (!name) throw HttpError.unprocessable("Workspace name cannot be empty");
+  if (!/^[A-Z]{3}$/.test(currency)) throw HttpError.unprocessable("Currency must be a three-letter code");
+  workspace.name = name;
+  workspace.currency = currency;
+  if (store) store.touch?.(workspace);
+  return { data: presentWorkspace(workspace) };
+}
+
 export function buildSummary({ workspace, member }) {
   const accounts = workspace.accounts.filter((account) => canViewRecord(member, account));
   const transactions = workspace.transactions.filter((transaction) => canViewRecord(member, transaction));
@@ -69,5 +81,5 @@ export function presentMember(member) {
 }
 
 function presentWorkspace(workspace) {
-  return { id: workspace.id, name: workspace.name, currency: workspace.currency };
+  return { id: workspace.id, name: workspace.name, currency: workspace.currency, memberCount: workspace.members.length };
 }

@@ -16,7 +16,7 @@ type BudgetWorkspaceProps = {
 };
 
 const periodOptions = createPeriodOptions();
-const scopeOptions = ["Family", "Alex Morgan", "Jamie Morgan", "Taylor Morgan"];
+const scopeOptions = ["Family", "Personal"];
 
 function transactionAmount(amount: string) {
   return Number(amount.replace(/[^\d.-]/g, "")) || 0;
@@ -40,7 +40,7 @@ function createPeriodOptions() {
     const date = new Date(today.getFullYear(), today.getMonth() + offset, 1);
     periods.push(new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(date));
   }
-  return [...new Set([...periods, "November 2024", "October 2024", "September 2024", "December 2024"])];
+  return [...new Set(periods)];
 }
 
 function currentBudgetPeriod() {

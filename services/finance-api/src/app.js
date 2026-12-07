@@ -12,6 +12,9 @@ export function createApiServer({ store = new MemoryStore(), config = serviceCon
     if (request.method === "OPTIONS") return sendEmpty(response);
     try {
       const result = await routeApiRequest({ request, url: new URL(request.url || "/", "http://localhost"), store, config });
+      if (typeof store.persist === "function" && !["GET", "HEAD"].includes(request.method)) {
+        await store.persist();
+      }
       return sendJson(response, result.status, result.body);
     } catch (error) {
       if (error.status >= 500 || !error.status) console.error(error);

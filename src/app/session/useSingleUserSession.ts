@@ -1,49 +1,51 @@
 import { useState } from "react";
 import type { UserRole } from "../../types/finance.ts";
+import type { ApiSession } from "../../services/api/client.ts";
+import { setApiSession } from "../../services/api/client.ts";
 
-/**
- * The current product mode is one signed-in workspace owner.
- * Family members still participate in shared records, but they are not
- * alternate client sessions or role previews.
- */
-export const singleUserSession = {
-  memberId: "member-alex",
-  role: "Admin" as UserRole,
-} as const;
+const sessionKey = "finance360-session";
 
-function readAuthenticationState() {
+function readSession(): ApiSession | null {
   try {
-    return sessionStorage.getItem("finance360-authenticated") === "true";
+    const value = sessionStorage.getItem(sessionKey);
+    if (!value) return null;
+    const session = JSON.parse(value) as ApiSession;
+    if (!session.userId || !session.memberId || !session.workspaceId) return null;
+    setApiSession(session);
+    return session;
   } catch {
-    return false;
+    return null;
   }
 }
 
-function clearAuthenticationState() {
+function persistSession(session: ApiSession | null) {
   try {
-    sessionStorage.removeItem("finance360-authenticated");
-    sessionStorage.removeItem("finance360-onboarding-draft");
+    if (session) sessionStorage.setItem(sessionKey, JSON.stringify(session));
+    else {
+      sessionStorage.removeItem(sessionKey);
+      sessionStorage.removeItem("finance360-authenticated");
+      sessionStorage.removeItem("finance360-onboarding-draft");
+    }
   } catch {
     // Session persistence is best-effort for private browsing environments.
   }
 }
 
 export function useSingleUserSession() {
-  const [authenticated, setAuthenticated] = useState(readAuthenticationState);
+  const [session, setSession] = useState<ApiSession | null>(readSession);
+  const authenticated = Boolean(session);
 
-  const signIn = () => {
-    try {
-      sessionStorage.setItem("finance360-authenticated", "true");
-    } catch {
-      // Session persistence is best-effort for private browsing environments.
-    }
-    setAuthenticated(true);
+  const signIn = (nextSession: ApiSession) => {
+    setApiSession(nextSession);
+    persistSession(nextSession);
+    setSession(nextSession);
   };
 
   const signOut = () => {
-    clearAuthenticationState();
-    setAuthenticated(false);
+    setApiSession(null);
+    persistSession(null);
+    setSession(null);
   };
 
-  return { authenticated, signIn, signOut, session: singleUserSession };
+  return { authenticated, signIn, signOut, session, role: "Admin" as UserRole };
 }

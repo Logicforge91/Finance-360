@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
 import { createApiServer } from "../src/app.js";
+import { createSeedData } from "../src/data/seed.js";
 import { MemoryStore } from "../src/infrastructure/persistence/memoryStore.js";
 
 let server;
 let baseUrl;
 
 test.before(async () => {
-  server = createApiServer({ store: new MemoryStore() });
+  server = createApiServer({ store: new MemoryStore(createSeedData()) });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -65,4 +66,103 @@ test("transfers create linked entries without income or expense totals", async (
   const after = await request("/api/v1/workspaces/family-morgan/summary", { userId: "member-alex" });
   assert.equal(after.body.data.totals.incomePaise, before.body.data.totals.incomePaise);
   assert.equal(after.body.data.totals.expensesPaise, before.body.data.totals.expensesPaise);
+});
+
+test("accounts support masked identifiers, reconciliation, and archival", async () => {
+  const created = await request("/api/v1/workspaces/family-morgan/accounts", {
+    userId: "member-alex",
+    method: "POST",
+    body: { name: "Rainy day wallet", type: "wallet", openingBalance: "1500.50", lastFour: "4321", visibility: "private" },
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.openingBalancePaise, 150050);
+  assert.equal(created.body.data.maskedIdentifier, "•••• 4321");
+
+  const accountId = created.body.data.id;
+  const reconciled = await request(`/api/v1/workspaces/family-morgan/accounts/${accountId}/reconcile`, {
+    userId: "member-alex",
+    method: "POST",
+    body: { statementBalance: "1400.25" },
+  });
+  assert.equal(reconciled.status, 200);
+  assert.equal(reconciled.body.data.reconciledBalancePaise, 140025);
+
+  const archived = await request(`/api/v1/workspaces/family-morgan/accounts/${accountId}`, {
+    userId: "member-alex",
+    method: "PATCH",
+    body: { archived: true },
+  });
+  assert.equal(archived.status, 200);
+  assert.equal(archived.body.data.archived, true);
+  const activeAccounts = await request("/api/v1/workspaces/family-morgan/accounts", { userId: "member-alex" });
+  assert.equal(activeAccounts.body.data.some((account) => account.id === accountId), false);
+  const archivedAccounts = await request("/api/v1/workspaces/family-morgan/accounts?includeArchived=true", { userId: "member-alex" });
+  assert.equal(archivedAccounts.body.data.some((account) => account.id === accountId), true);
+});
+
+test("transactions support detail, update, and delete with authorization", async () => {
+  const created = await request("/api/v1/workspaces/family-morgan/transactions", {
+    userId: "member-alex",
+    method: "POST",
+    body: { type: "expense", amount: "25.00", date: "2026-12-07", accountId: "account-main", category: "Other", description: "Temporary record" },
+  });
+  assert.equal(created.status, 201);
+  const transactionId = created.body.data.id;
+
+  const updated = await request(`/api/v1/workspaces/family-morgan/transactions/${transactionId}`, {
+    userId: "member-alex",
+    method: "PATCH",
+    body: { amount: "30.10", description: "Updated record", status: "pending" },
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.body.data.amountPaise, 3010);
+  assert.equal(updated.body.data.description, "Updated record");
+
+  const hiddenUpdate = await request(`/api/v1/workspaces/family-morgan/transactions/${transactionId}`, {
+    userId: "member-taylor",
+    method: "PATCH",
+    body: { description: "Should not change" },
+  });
+  assert.equal(hiddenUpdate.status, 403);
+
+  const removed = await request(`/api/v1/workspaces/family-morgan/transactions/${transactionId}`, { userId: "member-alex", method: "DELETE" });
+  assert.equal(removed.status, 200);
+  assert.deepEqual(removed.body.data.deletedIds, [transactionId]);
+  assert.equal((await request(`/api/v1/workspaces/family-morgan/transactions/${transactionId}`, { userId: "member-alex" })).status, 404);
+});
+
+test("workspace settings are owner-only and validated", async () => {
+  const denied = await request("/api/v1/workspaces/family-morgan/settings", {
+    userId: "member-jamie",
+    method: "PATCH",
+    body: { name: "Not allowed" },
+  });
+  assert.equal(denied.status, 403);
+
+  const updated = await request("/api/v1/workspaces/family-morgan/settings", {
+    userId: "member-alex",
+    method: "PATCH",
+    body: { name: "Morgan Family Home", currency: "INR" },
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.body.data.name, "Morgan Family Home");
+});
+
+test("registration and login create dynamic workspaces without seed records", async () => {
+  const email = `dynamic-${Date.now()}@example.com`;
+  const registered = await request("/api/v1/auth/register", {
+    method: "POST",
+    body: { name: "Dynamic Owner", email, password: "SecurePass123!", familyName: "Dynamic family", currency: "INR" },
+  });
+  assert.equal(registered.status, 201);
+  assert.ok(registered.body.data.workspaceId);
+  const session = await request(`/api/v1/me?workspaceId=${registered.body.data.workspaceId}`, { userId: registered.body.data.memberId });
+  assert.equal(session.status, 200);
+  assert.equal(session.body.data.name, "Dynamic Owner");
+  assert.equal(session.body.workspace.name, "Dynamic family");
+  assert.deepEqual((await request(`/api/v1/workspaces/${registered.body.data.workspaceId}/accounts`, { userId: registered.body.data.memberId })).body.data, []);
+
+  const loggedIn = await request("/api/v1/auth/login", { method: "POST", body: { email, password: "SecurePass123!" } });
+  assert.equal(loggedIn.status, 200);
+  assert.equal(loggedIn.body.data.memberId, registered.body.data.memberId);
 });

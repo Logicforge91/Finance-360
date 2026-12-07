@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { initialAccounts, initialAssets, initialBills, initialBudgets, initialCategories, initialExpenseSplits, initialFamilyWorkspace, initialGoals, initialLoans, initialNotificationPreferences, initialTransactions } from "../../data/financeData.ts";
-import type { Account, AccountDraft, AccountTransferDraft, Asset, AssetDraft, AssetTransactionDraft, AssetValuationDraft, Bill, BillDraft, BillOccurrence, BillPaymentDraft, Budget, BudgetDraft, Category, CategoryDraft, ExpenseSplitDraft, FamilyAccess, FamilyInvitationDraft, FamilyWorkspace as FamilyWorkspaceModel, Goal, GoalContribution, GoalDraft, Loan, LoanDraft, LoanPaymentDraft, NotificationPreference, SplitSettlementDraft, Transaction, UserRole } from "../../types/finance.ts";
-import { buildAccountTransferTransactions, reconcileAccount as reconcileAccountRecords, toggleAccountArchived, upsertAccount } from "../../features/accounts/accountService.ts";
+import type { Account, AccountDraft, AccountTransferDraft, Asset, AssetDraft, AssetTransactionDraft, AssetValuationDraft, Bill, BillDraft, BillOccurrence, BillPaymentDraft, Budget, BudgetDraft, Category, CategoryDraft, ExpenseSplit, ExpenseSplitDraft, FamilyAccess, FamilyInvitationDraft, FamilyWorkspace as FamilyWorkspaceModel, Goal, GoalContribution, GoalDraft, Loan, LoanDraft, LoanPaymentDraft, NotificationPreference, SplitSettlementDraft, Transaction, UserRole, WorkspaceMember } from "../../types/finance.ts";
 import { upsertBudget } from "../../features/budgets/budgetService.ts";
 import { appendGoalContribution, toggleGoalArchived, upsertGoal } from "../../features/goals/goalService.ts";
-import { buildImportedTransactionRecords, buildTransactionRecords, deleteTransactionRecords, updateTransactionRecords } from "../../features/transactions/transactionService.ts";
 import { correctLoanPayment, recordLoanPayment, upsertLoan } from "../../features/loans/loanService.ts";
 import { appendAssetTransaction, appendAssetValuation, upsertAsset } from "../../features/investments/assetService.ts";
 import { recordBillPayment, rescheduleBillOccurrence, skipBillOccurrence, upsertBill } from "../../features/bills/billService.ts";
-import { inviteMember, resendInvitation, revokeInvitation, revokeMember, updateMemberAccess, updateWorkspaceSettings } from "../../features/family/familyService.ts";
 import { addExpenseSplit, recordSplitSettlement } from "../../features/expense-split/splitService.ts";
 import { renameCategoryLinks, toggleCategoryArchived, upsertCategory } from "../../features/categories/categoryService.ts";
 import { generateNotifications, selectAuthorizedNotifications } from "../../features/notifications/notificationService.ts";
@@ -16,12 +12,21 @@ import { summarizeNetWorth } from "../../features/dashboard/netWorthService.ts";
 import { currentDashboardMonth } from "../../features/dashboard/dashboardSelectors.ts";
 import { useThemePreference } from "../../hooks/useThemePreference.ts";
 import { canViewRecord } from "../../services/accessControl.ts";
-import { singleUserSession, useSingleUserSession } from "../session/useSingleUserSession.ts";
+import { createAccount, createTransaction, deleteTransaction as deleteTransactionApi, loadWorkspace, reconcileAccount as reconcileAccountApi, updateAccount, updateTransaction, updateWorkspaceSettings } from "../../services/api/financeApi.ts";
+import { setApiSession } from "../../services/api/client.ts";
+import { useSingleUserSession } from "../session/useSingleUserSession.ts";
+
+const emptyFamilyWorkspace: FamilyWorkspaceModel = {
+  id: "",
+  settings: { familyName: "", currency: "INR", dateFormat: "DD/MM/YYYY", defaultVisibility: "private", ownerId: "" },
+  members: [],
+  invitations: [],
+};
 
 export type FinanceWorkspaceState = ReturnType<typeof useFinanceWorkspace>;
 
 export function useFinanceWorkspace() {
-  const { authenticated, signIn, signOut } = useSingleUserSession();
+  const { authenticated, signIn, signOut, session, role } = useSingleUserSession();
   const [activeNav, setActiveNav] = useState("Dashboard");
   const [selectedMonth, setSelectedMonth] = useState(currentDashboardMonth);
   const [period, setPeriod] = useState("This month");
@@ -29,27 +34,76 @@ export function useFinanceWorkspace() {
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions);
-  const [categoryRecords, setCategoryRecords] = useState<Category[]>(initialCategories);
-  const [accounts, setAccounts] = useState<Account[]>(initialAccounts);
-  const [budgets, setBudgets] = useState<Budget[]>(initialBudgets);
-  const [goals, setGoals] = useState<Goal[]>(initialGoals);
-  const [loans, setLoans] = useState<Loan[]>(initialLoans);
-  const [assets, setAssets] = useState<Asset[]>(initialAssets);
-  const [bills, setBills] = useState<Bill[]>(initialBills);
-  const [expenseSplits, setExpenseSplits] = useState(initialExpenseSplits);
-  const [familyWorkspace, setFamilyWorkspace] = useState<FamilyWorkspaceModel>(initialFamilyWorkspace);
-  const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreference[]>(initialNotificationPreferences);
+  const [workspaceStatus, setWorkspaceStatus] = useState<"idle" | "loading" | "ready" | "error">(authenticated ? "loading" : "idle");
+  const [workspaceError, setWorkspaceError] = useState("");
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [categoryRecords, setCategoryRecords] = useState<Category[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [loans, setLoans] = useState<Loan[]>([]);
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [bills, setBills] = useState<Bill[]>([]);
+  const [expenseSplits, setExpenseSplits] = useState<ExpenseSplit[]>([]);
+  const [familyWorkspace, setFamilyWorkspace] = useState<FamilyWorkspaceModel>(emptyFamilyWorkspace);
+  const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreference[]>([]);
   const [readNotificationIds, setReadNotificationIds] = useState<string[]>([]);
   const [toast, setToast] = useState("");
   const { preference: themePreference, resolvedTheme, setPreference: setThemePreference } = useThemePreference();
   const announceTimeout = useRef<number | undefined>(undefined);
-  const currentMemberId = singleUserSession.memberId;
-  const singleUserRole = singleUserSession.role;
-  const monthLabel = useMemo(() => selectedMonth.split(" ")[0], [selectedMonth]);
+  const currentMemberId = session?.memberId || "";
   const currentMember = useMemo(() => familyWorkspace.members.find((member) => member.id === currentMemberId), [familyWorkspace.members, currentMemberId]);
+  const singleUserRole = currentMember?.role || role;
   const currentOwner = currentMember?.name || "Family member";
-  const authorizedTransactions = useMemo(() => transactions.filter((transaction) => canViewRecord(currentMember, transaction.visibility || "shared", transaction.owner || transaction.member)), [transactions, currentMember]);
+  const monthLabel = useMemo(() => selectedMonth.split(" ")[0], [selectedMonth]);
+
+  const announce = useCallback((message: string) => {
+    setToast(message);
+    if (announceTimeout.current) window.clearTimeout(announceTimeout.current);
+    announceTimeout.current = window.setTimeout(() => setToast(""), 2800);
+  }, []);
+
+  const handleNav = useCallback((label: string) => { setActiveNav(label); setMobileNavOpen(false); }, []);
+
+  const hydrateWorkspace = useCallback(async (quiet = false) => {
+    if (!session) return;
+    if (!quiet) setWorkspaceStatus("loading");
+    try {
+      setApiSession(session);
+      const bundle = await loadWorkspace(session);
+      const members = bundle.members.map(toWorkspaceMember);
+      const memberById = new Map(members.map((member) => [member.id, member]));
+      const mappedAccounts = bundle.accounts.map((account) => toAccount(account, memberById));
+      const accountById = new Map(mappedAccounts.map((account) => [account.id, account]));
+      setFamilyWorkspace({
+        id: bundle.me.workspace.id,
+        settings: { familyName: bundle.me.workspace.name, currency: bundle.me.workspace.currency, dateFormat: "DD/MM/YYYY", defaultVisibility: "private", ownerId: members.find((member) => member.isOwner)?.id || bundle.me.data.id },
+        members,
+        invitations: [],
+      });
+      setAccounts(mappedAccounts);
+      setTransactions(bundle.transactions.map((transaction) => toTransaction(transaction, memberById, accountById, bundle.transactions)));
+      setWorkspaceError("");
+      setWorkspaceStatus("ready");
+    } catch (error) {
+      setWorkspaceError(error instanceof Error ? error.message : "The workspace could not be loaded.");
+      setWorkspaceStatus("error");
+    }
+  }, [session]);
+
+  useEffect(() => {
+    if (!authenticated || !session) {
+      setWorkspaceStatus("idle");
+      return;
+    }
+    void hydrateWorkspace();
+  }, [authenticated, session?.memberId, session?.workspaceId, hydrateWorkspace]);
+
+  useEffect(() => () => {
+    if (announceTimeout.current) window.clearTimeout(announceTimeout.current);
+  }, []);
+
+  const authorizedTransactions = useMemo(() => transactions.filter((transaction) => canViewRecord(currentMember, transaction.visibility || "shared", transaction.owner)), [transactions, currentMember]);
   const authorizedAccounts = useMemo(() => accounts.filter((account) => canViewRecord(currentMember, account.visibility, account.owner)), [accounts, currentMember]);
   const authorizedBudgets = useMemo(() => budgets.filter((budget) => budget.scope === "Family" ? Boolean(currentMember?.access.viewSharedRecords) : Boolean(currentMember?.access.manageOwnRecords && budget.scope === currentMember?.name)), [budgets, currentMember]);
   const authorizedGoals = useMemo(() => goals.filter((goal) => canViewRecord(currentMember, goal.visibility, goal.owner)), [goals, currentMember]);
@@ -61,165 +115,128 @@ export function useFinanceWorkspace() {
   const visibleNotifications = useMemo(() => selectAuthorizedNotifications(generateNotifications({ bills, budgets, loans, goals, transactions, members: familyWorkspace.members, invitations: familyWorkspace.invitations, preferences: notificationPreferences }), currentMember).map((notification) => ({ ...notification, read: readNotificationIds.includes(notification.id) })), [bills, budgets, loans, goals, transactions, familyWorkspace.members, familyWorkspace.invitations, notificationPreferences, currentMember, readNotificationIds]);
   const activeCategoryOptions = useMemo(() => categoryRecords.filter((category) => !category.archived), [categoryRecords]);
 
-  const announce = useCallback((message: string) => {
-    setToast(message);
-    if (announceTimeout.current) window.clearTimeout(announceTimeout.current);
-    announceTimeout.current = window.setTimeout(() => setToast(""), 2800);
-  }, []);
-  const handleNav = useCallback((label: string) => { setActiveNav(label); setMobileNavOpen(false); }, []);
+  const handleApiError = useCallback((error: unknown, fallback: string) => announce(error instanceof Error ? error.message : fallback), [announce]);
 
-  useEffect(() => () => {
-    if (announceTimeout.current) window.clearTimeout(announceTimeout.current);
-  }, []);
+  const addTransaction = async (draft: any) => {
+    const source = accounts.find((account) => account.name === draft.account && !account.archived);
+    const destination = draft.destinationAccount ? accounts.find((account) => account.name === draft.destinationAccount && !account.archived) : undefined;
+    if (!source || (draft.type === "transfer" && !destination)) return announce("Choose an authorized account before saving.");
+    try {
+      await createTransaction(session!, { type: draft.type, amount: String(draft.amount), date: draft.date, accountId: source.id, destinationAccountId: destination?.id, category: draft.category, description: draft.description, notes: draft.notes, visibility: draft.visibility });
+      await hydrateWorkspace(true);
+      setShowModal(false);
+      setEditingTransaction(null);
+      announce(draft.type === "transfer" ? "Linked transfer saved" : "Transaction added to your register");
+    } catch (error) { handleApiError(error, "Transaction could not be saved."); }
+  };
 
-  const addTransaction = (draft: any) => {
-    setTransactions((current) => [...buildTransactionRecords({ ...draft, owner: draft.owner || currentOwner, member: draft.member || currentOwner }), ...current]);
-    setShowModal(false);
-    setEditingTransaction(null);
-    announce(draft.type === "transfer" ? "Linked transfer saved" : "Transaction added to your register");
+  const saveTransaction = async (draft: any) => {
+    if (!editingTransaction?.id) return addTransaction(draft);
+    const source = draft.account ? accounts.find((account) => account.name === draft.account && !account.archived) : undefined;
+    try {
+      await updateTransaction(session!, editingTransaction.id, { amount: String(draft.amount), date: draft.date, accountId: source?.id, category: draft.category, description: draft.description, notes: draft.notes, visibility: draft.visibility });
+      await hydrateWorkspace(true);
+      setShowModal(false);
+      setEditingTransaction(null);
+      announce("Transaction updated");
+    } catch (error) { handleApiError(error, "Transaction could not be updated."); }
   };
-  const saveTransaction = (draft: any) => {
-    if (!editingTransaction) return addTransaction(draft);
-    setTransactions((current) => updateTransactionRecords(current, editingTransaction, draft));
-    setShowModal(false);
-    setEditingTransaction(null);
-    announce("Transaction updated");
+
+  const deleteTransaction = async (transaction: Transaction) => {
+    if (!transaction.id || !window.confirm("Delete this transaction? This cannot be undone.")) return;
+    try {
+      await deleteTransactionApi(session!, transaction.id);
+      await hydrateWorkspace(true);
+      announce(transaction.linkedTransactionId ? "Linked transfer deleted" : "Transaction deleted");
+    } catch (error) { handleApiError(error, "Transaction could not be deleted."); }
   };
-  const deleteTransaction = (transaction: Transaction) => {
-    if (!window.confirm("Delete this transaction? This cannot be undone.")) return;
-    setTransactions((current) => deleteTransactionRecords(current, transaction));
-    announce(transaction.linkedTransactionId ? "Linked transfer deleted" : "Transaction deleted");
+
+  const importTransactions = async (rows: any[]) => {
+    for (const row of rows) await addTransaction({ ...row, owner: currentOwner, member: currentOwner });
+    announce(rows.length + " transactions imported");
   };
-  const importTransactions = (rows: any[]) => {
-    const imported = buildImportedTransactionRecords(rows.map((row) => ({ ...row, owner: row.owner || currentOwner, member: row.member || currentOwner })));
-    setTransactions((current) => [...imported, ...current]);
-    announce(imported.length + " transactions imported");
+
+  const saveAccount = async (draft: AccountDraft, existingId?: string) => {
+    const body = { name: draft.name, type: draft.type, openingBalance: String(draft.openingBalance), openingDate: draft.openingDate, currency: draft.currency, lastFour: draft.lastFour, visibility: draft.visibility };
+    try {
+      if (existingId) await updateAccount(session!, existingId, body);
+      else await createAccount(session!, body);
+      await hydrateWorkspace(true);
+      announce(existingId ? "Account details updated" : "Account added to your workspace");
+    } catch (error) { handleApiError(error, "Account could not be saved."); }
   };
-  const saveAccount = (draft: AccountDraft, existingId?: string) => { const nextDraft = draft.visibility === "private" ? { ...draft, owner: currentOwner } : draft; setAccounts((current) => upsertAccount(current, nextDraft, existingId)); announce(existingId ? "Account details updated" : "Account added to your workspace"); };
-  const archiveAccount = (account: Account) => { if (!account.archived && !window.confirm("Archive this account? Its linked transaction history will stay available.")) return; setAccounts((current) => toggleAccountArchived(current, account.id)); announce(account.archived ? "Account restored" : "Account archived; history preserved"); };
-  const reconcileAccount = (account: Account, statementBalance: number) => { setAccounts((current) => reconcileAccountRecords(current, account.id, statementBalance)); announce("Account reconciliation saved"); };
-  const transferBetweenAccounts = (draft: AccountTransferDraft) => { setTransactions((current) => [...buildAccountTransferTransactions({ ...draft, owner: draft.owner || currentOwner }), ...current]); announce("Transfer posted as two linked ledger entries"); };
-  const saveBudget = (draft: BudgetDraft, existingId?: string) => { const nextDraft = draft.scope !== "Family" ? { ...draft, scope: currentOwner } : draft; setBudgets((current) => upsertBudget(current, nextDraft, existingId)); announce(existingId ? "Budget updated" : "Budget created"); };
-  const saveGoal = (draft: GoalDraft, existingId?: string) => { const nextDraft = draft.visibility === "private" ? { ...draft, owner: currentOwner } : draft; setGoals((current) => upsertGoal(current, nextDraft, existingId)); announce(existingId ? "Savings goal updated" : "Savings goal created"); };
+
+  const archiveAccount = async (account: Account) => {
+    if (!account.archived && !window.confirm("Archive this account? Its linked transaction history will stay available.")) return;
+    try {
+      await updateAccount(session!, account.id, { archived: !account.archived });
+      await hydrateWorkspace(true);
+      announce(account.archived ? "Account restored" : "Account archived; history preserved");
+    } catch (error) { handleApiError(error, "Account could not be updated."); }
+  };
+
+  const reconcileAccount = async (account: Account, statementBalance: number) => {
+    try {
+      await reconcileAccountApi(session!, account.id, statementBalance);
+      await hydrateWorkspace(true);
+      announce("Account reconciliation saved");
+    } catch (error) { handleApiError(error, "Reconciliation could not be saved."); }
+  };
+
+  const transferBetweenAccounts = async (draft: AccountTransferDraft) => addTransaction({ type: "transfer", amount: draft.amount, date: draft.date, account: draft.sourceAccount, destinationAccount: draft.destinationAccount, description: draft.description, visibility: "shared" });
+
+  const saveBudget = (draft: BudgetDraft, existingId?: string) => { setBudgets((current) => upsertBudget(current, draft, existingId)); announce(existingId ? "Budget updated for this session" : "Budget created for this session"); };
+  const saveGoal = (draft: GoalDraft, existingId?: string) => { setGoals((current) => upsertGoal(current, draft, existingId)); announce(existingId ? "Savings goal updated for this session" : "Savings goal created for this session"); };
   const addGoalContribution = (goalId: string, contribution: Omit<GoalContribution, "id">) => setGoals((current) => appendGoalContribution(current, goalId, contribution));
   const archiveGoal = (goal: Goal) => { if (!goal.archived && !window.confirm("Archive this completed goal? Its contribution history will stay available.")) return; setGoals((current) => toggleGoalArchived(current, goal.id)); announce(goal.archived ? "Goal restored" : "Completed goal archived"); };
-  const saveLoan = (draft: LoanDraft, existingId?: string) => { const nextDraft = draft.visibility === "private" ? { ...draft, owner: currentOwner } : draft; setLoans((current) => upsertLoan(current, nextDraft, existingId)); announce(existingId ? "Loan details updated" : "Loan added to your liabilities"); };
+  const saveLoan = (draft: LoanDraft, existingId?: string) => { setLoans((current) => upsertLoan(current, draft, existingId)); announce(existingId ? "Loan details updated for this session" : "Loan added for this session"); };
   const saveLoanPayment = (loanId: string, draft: LoanPaymentDraft) => setLoans((current) => recordLoanPayment(current, loanId, draft));
   const correctPayment = (loanId: string, paymentId: string, draft: LoanPaymentDraft) => setLoans((current) => correctLoanPayment(current, loanId, paymentId, draft));
-  const saveAsset = (draft: AssetDraft, existingId?: string) => { const nextDraft = draft.visibility === "private" ? { ...draft, owner: currentOwner } : draft; setAssets((current) => upsertAsset(current, nextDraft, existingId)); announce(existingId ? "Asset details updated" : "Asset added to your inventory"); };
+  const saveAsset = (draft: AssetDraft, existingId?: string) => { setAssets((current) => upsertAsset(current, draft, existingId)); announce(existingId ? "Asset details updated for this session" : "Asset added for this session"); };
   const saveAssetValuation = (assetId: string, draft: AssetValuationDraft) => setAssets((current) => appendAssetValuation(current, assetId, draft));
   const saveAssetTransaction = (assetId: string, draft: AssetTransactionDraft) => setAssets((current) => appendAssetTransaction(current, assetId, draft));
-  const saveBill = (draft: BillDraft, existingId?: string) => { const nextDraft = draft.visibility === "private" ? { ...draft, owner: currentOwner } : draft; setBills((current) => upsertBill(current, nextDraft, existingId)); announce(existingId ? "Bill details updated" : "Recurring bill created"); };
-  const saveBillPayment = (occurrence: BillOccurrence, draft: BillPaymentDraft) => {
-    if (occurrence.transactionId || transactions.some((transaction) => transaction.billOccurrenceId === occurrence.id)) { announce("This bill occurrence already has a linked payment"); return false; }
-    const ledgerRecord = buildTransactionRecords({ amount: draft.amount, date: draft.paidDate, type: "expense", account: draft.account, category: occurrence.category, description: occurrence.name, owner: occurrence.owner, visibility: occurrence.visibility } as any)[0];
-    const linkedRecord = { ...ledgerRecord, billId: occurrence.billId, billOccurrenceId: occurrence.id };
-    setTransactions((current) => current.some((transaction) => transaction.billOccurrenceId === occurrence.id) ? current : [linkedRecord, ...current]);
-    setBills((current) => recordBillPayment(current, occurrence, draft, linkedRecord.id || ""));
-    return true;
-  };
+  const saveBill = (draft: BillDraft, existingId?: string) => { setBills((current) => upsertBill(current, draft, existingId)); announce(existingId ? "Bill details updated for this session" : "Recurring bill created for this session"); };
+  const saveBillPayment = (occurrence: BillOccurrence, draft: BillPaymentDraft) => { setBills((current) => recordBillPayment(current, occurrence, draft, "")); return true; };
   const rescheduleBill = (occurrence: BillOccurrence, date: string, notes?: string) => setBills((current) => rescheduleBillOccurrence(current, occurrence, date, notes));
   const skipBill = (occurrence: BillOccurrence, notes?: string) => setBills((current) => skipBillOccurrence(current, occurrence, notes));
-  const inviteFamilyMember = (draft: FamilyInvitationDraft) => setFamilyWorkspace((current) => inviteMember(current, draft));
-  const resendFamilyInvitation = (invitationId: string) => setFamilyWorkspace((current) => resendInvitation(current, invitationId));
-  const revokeFamilyInvitation = (invitationId: string) => setFamilyWorkspace((current) => revokeInvitation(current, invitationId));
-  const updateFamilyMember = (memberId: string, memberRole: UserRole, access: FamilyAccess) => setFamilyWorkspace((current) => updateMemberAccess(current, memberId, memberRole, access));
-  const removeFamilyMember = (memberId: string) => setFamilyWorkspace((current) => revokeMember(current, memberId));
-  const saveFamilySettings = (settings: FamilyWorkspaceModel["settings"]) => setFamilyWorkspace((current) => updateWorkspaceSettings(current, settings));
-  const saveExpenseSplit = (draft: ExpenseSplitDraft) => setExpenseSplits((current) => addExpenseSplit(current, draft));
-  const saveSplitSettlement = (splitId: string, draft: SplitSettlementDraft) => setExpenseSplits((current) => recordSplitSettlement(current, splitId, draft));
-  const saveCategory = (draft: CategoryDraft, existingId?: string) => {
-    const existing = existingId ? categoryRecords.find((category) => category.id === existingId) : undefined;
+  const inviteFamilyMember = (draft: FamilyInvitationDraft) => announce("Family invitations will be connected to the backend next.");
+  const resendFamilyInvitation = (_invitationId: string) => announce("Invitation resend will be connected to the backend next.");
+  const revokeFamilyInvitation = (_invitationId: string) => announce("Invitation revoke will be connected to the backend next.");
+  const updateFamilyMember = (_memberId: string, _memberRole: UserRole, _access: FamilyAccess) => announce("Member permissions will be connected to the backend next.");
+  const removeFamilyMember = (_memberId: string) => announce("Member removal will be connected to the backend next.");
+  const saveFamilySettings = async (settings: FamilyWorkspaceModel["settings"]) => {
     try {
-      setCategoryRecords((current) => upsertCategory(current, draft, existingId));
-      if (existing && existing.name !== draft.name.trim()) setTransactions((current) => renameCategoryLinks(current, existing.name, draft.name.trim()));
-      announce(existingId ? "Category updated and linked history preserved" : "Category added to the library");
-    } catch (error) {
-      announce(error instanceof Error ? error.message : "Category could not be saved");
-    }
+      await updateWorkspaceSettings(session!, { name: settings.familyName, currency: settings.currency });
+      await hydrateWorkspace(true);
+      announce("Workspace settings saved");
+    } catch (error) { handleApiError(error, "Workspace settings could not be saved."); }
   };
+  const saveExpenseSplit = (_draft: ExpenseSplitDraft) => announce("Expense splits will be connected to the backend next.");
+  const saveSplitSettlement = (_splitId: string, _draft: SplitSettlementDraft) => announce("Split settlements will be connected to the backend next.");
+  const saveCategory = (draft: CategoryDraft, existingId?: string) => { const existing = existingId ? categoryRecords.find((category) => category.id === existingId) : undefined; try { setCategoryRecords((current) => upsertCategory(current, draft, existingId)); if (existing && existing.name !== draft.name.trim()) setTransactions((current) => renameCategoryLinks(current, existing.name, draft.name.trim())); announce(existingId ? "Category updated for this session" : "Category added for this session"); } catch (error) { announce(error instanceof Error ? error.message : "Category could not be saved"); } };
   const archiveCategory = (category: Category) => setCategoryRecords((current) => toggleCategoryArchived(current, category.id));
   const markNotificationRead = (id: string) => { if (!visibleNotifications.some((notification) => notification.id === id)) return; setReadNotificationIds((current) => current.includes(id) ? current : [...current, id]); };
   const markAllNotificationsRead = () => setReadNotificationIds((current) => [...new Set([...current, ...visibleNotifications.map((notification) => notification.id)])]);
   const updateNotificationPreference = (preference: NotificationPreference) => setNotificationPreferences((current) => current.map((item) => item.type === preference.type ? preference : item));
 
-  return {
-    authenticated,
-    signIn,
-    signOut,
-    activeNav,
-    handleNav,
-    selectedMonth,
-    setSelectedMonth,
-    monthLabel,
-    period,
-    setPeriod,
-    showModal,
-    setShowModal,
-    editingTransaction,
-    setEditingTransaction,
-    mobileNavOpen,
-    setMobileNavOpen,
-    sidebarCollapsed,
-    setSidebarCollapsed,
-    currentMemberId,
-    currentMember,
-    singleUserRole,
-    currentOwner,
-    transactions: authorizedTransactions,
-    accounts: authorizedAccounts,
-    budgets: authorizedBudgets,
-    goals: authorizedGoals,
-    loans: authorizedLoans,
-    assets: authorizedAssets,
-    bills: authorizedBills,
-    expenseSplits: authorizedSplits,
-    categoryRecords,
-    familyWorkspace,
-    notificationPreferences,
-    visibleNotifications,
-    netWorthSummary,
-    activeCategoryOptions,
-    themePreference,
-    resolvedTheme,
-    setThemePreference,
-    toast,
-    dismissToast: () => setToast(""),
-    announce,
-    addTransaction,
-    saveTransaction,
-    deleteTransaction,
-    importTransactions,
-    saveAccount,
-    archiveAccount,
-    reconcileAccount,
-    transferBetweenAccounts,
-    saveBudget,
-    saveGoal,
-    addGoalContribution,
-    archiveGoal,
-    saveLoan,
-    saveLoanPayment,
-    correctPayment,
-    saveAsset,
-    saveAssetValuation,
-    saveAssetTransaction,
-    saveBill,
-    saveBillPayment,
-    rescheduleBill,
-    skipBill,
-    inviteFamilyMember,
-    resendFamilyInvitation,
-    revokeFamilyInvitation,
-    updateFamilyMember,
-    removeFamilyMember,
-    saveFamilySettings,
-    saveExpenseSplit,
-    saveSplitSettlement,
-    saveCategory,
-    archiveCategory,
-    markNotificationRead,
-    markAllNotificationsRead,
-    updateNotificationPreference,
-  };
+  return { authenticated, signIn, signOut, activeNav, handleNav, selectedMonth, setSelectedMonth, monthLabel, period, setPeriod, showModal, setShowModal, editingTransaction, setEditingTransaction, mobileNavOpen, setMobileNavOpen, sidebarCollapsed, setSidebarCollapsed, workspaceStatus, workspaceError, reloadWorkspace: () => hydrateWorkspace(), currentMemberId, currentMember, singleUserRole, currentOwner, transactions: authorizedTransactions, accounts: authorizedAccounts, budgets: authorizedBudgets, goals: authorizedGoals, loans: authorizedLoans, assets: authorizedAssets, bills: authorizedBills, expenseSplits: authorizedSplits, categoryRecords, familyWorkspace, notificationPreferences, visibleNotifications, netWorthSummary, activeCategoryOptions, themePreference, resolvedTheme, setThemePreference, toast, dismissToast: () => setToast(""), announce, addTransaction, saveTransaction, deleteTransaction, importTransactions, saveAccount, archiveAccount, reconcileAccount, transferBetweenAccounts, saveBudget, saveGoal, addGoalContribution, archiveGoal, saveLoan, saveLoanPayment, correctPayment, saveAsset, saveAssetValuation, saveAssetTransaction, saveBill, saveBillPayment, rescheduleBill, skipBill, inviteFamilyMember, resendFamilyInvitation, revokeFamilyInvitation, updateFamilyMember, removeFamilyMember, saveFamilySettings, saveExpenseSplit, saveSplitSettlement, saveCategory, archiveCategory, markNotificationRead, markAllNotificationsRead, updateNotificationPreference };
+}
+
+function toWorkspaceMember(member: { id: string; name: string; email: string; role: "Admin" | "Member" | "Viewer"; status: "active" | "revoked"; isOwner?: boolean; access: WorkspaceMember["access"] }): WorkspaceMember {
+  return { ...member, initials: member.name.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase(), tone: member.id.slice(-1), invitationStatus: member.status === "active" ? "accepted" : "revoked" };
+}
+
+function toAccount(account: any, memberById: Map<string, WorkspaceMember>): Account {
+  return { id: account.id, name: account.name, type: account.type, openingBalance: Number(account.openingBalance), openingDate: account.openingDate, currency: account.currency, owner: memberById.get(account.ownerId)?.name || "Workspace member", visibility: account.visibility, lastFour: account.lastFour, archived: account.archived, reconciledBalance: account.reconciledBalance === undefined ? undefined : Number(account.reconciledBalance), lastReconciledAt: account.lastReconciledAt };
+}
+
+function toTransaction(transaction: any, memberById: Map<string, WorkspaceMember>, accountById: Map<string, Account>, allTransactions: any[]): Transaction {
+  const amount = Number(transaction.amount);
+  const sign = transaction.type === "income" || transaction.type === "refund" || (transaction.type === "transfer" && transaction.direction === "in") ? "+" : "-";
+  const linked = transaction.transferId ? allTransactions.find((item) => item.transferId === transaction.transferId && item.id !== transaction.id) : undefined;
+  return { id: transaction.id, merchant: transaction.description || transaction.category || transaction.type, category: transaction.category, date: transaction.date, amount: sign + formatApiAmount(amount), type: transaction.type, icon: transaction.type === "transfer" ? "split" : transaction.type === "income" || transaction.type === "refund" ? "briefcase" : "receipt", color: transaction.type === "income" || transaction.type === "refund" ? "blue" : transaction.type === "transfer" ? "purple" : "mint", member: memberById.get(transaction.ownerId)?.name, owner: memberById.get(transaction.ownerId)?.name, account: accountById.get(transaction.accountId)?.name, destinationAccount: linked ? accountById.get(linked.accountId)?.name : undefined, visibility: transaction.visibility, status: transaction.status, description: transaction.description, notes: transaction.notes, linkedTransactionId: linked?.id };
+}
+
+function formatApiAmount(value: number) {
+  return new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 }

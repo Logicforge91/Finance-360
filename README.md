@@ -56,12 +56,12 @@ The frontend follows a feature-first structure with explicit boundaries:
 - `components/` contains reusable presentation primitives only.
 - `services/` contains cross-feature policies such as authorization.
 - `types/` contains shared domain contracts.
-- `data/` contains demo seed data and navigation metadata.
+- `data/` contains navigation metadata and non-persistent UI helpers.
 
 The current client is configured for one signed-in workspace owner. Family members
 remain available as shared-record participants without becoming alternate client
-sessions. The main state boundary is `useFinanceWorkspace`, so future API/query
-adapters can replace the demo data without expanding `App.tsx`.
+sessions. Workspace records are loaded through `src/services/api/` and owned by
+`useFinanceWorkspace`; a new workspace starts empty and is populated by user actions.
 
 The repository also contains a separately deployable service:
 
@@ -88,7 +88,7 @@ Create a production build with npm run build.
 
 ## Dedicated API service
 
-The React application is paired with a separate Node HTTP service under `services/finance-api`. It owns workspace authorization, account and transaction endpoints, and paise-safe money calculations.
+The React application is paired with a separate Node HTTP service under `services/finance-api`. It owns registration, login, workspace authorization, account and transaction endpoints, and paise-safe money calculations.
 
 Run the service in another terminal:
 
@@ -102,4 +102,4 @@ Run its service tests with:
 npm run api:test
 ~~~
 
-The local development API uses `X-User-Id` as a temporary identity header so the permission boundary can be exercised without pretending that demo authentication is production-ready. Replace that adapter with verified session/JWT middleware and a durable database before deployment. The current store is intentionally in-memory for the first service boundary.
+The local development API persists registered users and workspace mutations to an ignored JSON file. The browser uses the session returned by registration/login and sends the member identity to the service. Replace the local JSON adapter with a durable database and add email verification/MFA before deployment.

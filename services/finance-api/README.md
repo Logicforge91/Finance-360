@@ -20,8 +20,8 @@ src/
 │   ├── errors/                    # transport-safe application errors
 │   └── http/                      # body parsing, CORS, responses
 ├── infrastructure/
-│   └── persistence/               # replaceable repository implementations
-└── data/                          # local development seed data
+│   └── persistence/               # memory and local JSON repository implementations
+└── data/                          # empty-state helpers and test fixtures
 ```
 
 Requests flow through `app → routes → controller → service → repository`. Authorization is applied in the service/domain layer before records are returned or mutated, so a database repository can later enforce the same policy at query time.
@@ -49,14 +49,23 @@ This is only a development adapter. Production must derive the member identity f
 ## Current endpoints
 
 - `GET /api/v1/health`
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
 - `GET /api/v1/me?workspaceId=family-morgan`
 - `GET /api/v1/workspaces/:workspaceId/members`
 - `GET /api/v1/workspaces/:workspaceId/summary`
 - `GET /api/v1/workspaces/:workspaceId/transactions`
 - `POST /api/v1/workspaces/:workspaceId/transactions`
+- `GET /api/v1/workspaces/:workspaceId/transactions/:transactionId`
+- `PATCH /api/v1/workspaces/:workspaceId/transactions/:transactionId`
+- `DELETE /api/v1/workspaces/:workspaceId/transactions/:transactionId`
 - `GET /api/v1/workspaces/:workspaceId/accounts`
 - `POST /api/v1/workspaces/:workspaceId/accounts`
+- `GET /api/v1/workspaces/:workspaceId/accounts/:accountId`
+- `PATCH /api/v1/workspaces/:workspaceId/accounts/:accountId`
+- `POST /api/v1/workspaces/:workspaceId/accounts/:accountId/reconcile`
+- `PATCH /api/v1/workspaces/:workspaceId/settings`
 
 Transactions use decimal `amount` values at the HTTP boundary and are stored/calculated as integer paise internally. Transfers create two linked ledger entries and are excluded from income and expense totals.
 
-The first implementation uses an in-memory store so the API contract and permission boundary can be tested independently of the React application. The next production step is replacing `MemoryStore` with a database repository and adding real authentication, migrations, audit logs, rate limits, and secure attachment storage.
+The test suite uses an explicit fixture with `MemoryStore` so each run is isolated. The normal server entry point uses an empty `JsonFileStore`, which writes registered users and local development mutations to `services/finance-api/data/finance360.json` (ignored by git). Set `FINANCE_DATA_FILE` to choose another local file. Production should replace this adapter with a database repository, add email verification/MFA, migrations, audit logs, rate limits, and secure attachment storage.

@@ -40,9 +40,9 @@ export default function App() {
       announce={state.announce}
     >
       <AppErrorBoundary>
-        <Suspense fallback={<WorkspaceLoading />}>
-          <WorkspaceRouter state={state} />
-        </Suspense>
+        {state.workspaceStatus === "loading" && <WorkspaceLoading />}
+        {state.workspaceStatus === "error" && <StatePanel kind="error" title="Workspace unavailable" description={state.workspaceError} actionLabel="Retry" onAction={state.reloadWorkspace} />}
+        {state.workspaceStatus === "ready" && <Suspense fallback={<WorkspaceLoading />}><WorkspaceRouter state={state} /></Suspense>}
       </AppErrorBoundary>
     </AppLayout>
 
