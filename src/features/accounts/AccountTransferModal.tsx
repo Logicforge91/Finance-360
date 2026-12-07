@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Icon from "../../components/ui/Icon.tsx";
 import type { Account, AccountTransferDraft } from "../../types/finance.ts";
 import { formatCurrency } from "../../utils/formatCurrency.ts";
+import { todayDateKey } from "../../utils/date.ts";
 
 type AccountTransferModalProps = {
   accounts: Account[];
@@ -14,7 +15,7 @@ function AccountTransferModal({ accounts, balances, onClose, onTransfer }: Accou
   const [sourceAccount, setSourceAccount] = useState(accounts[0]?.name || "");
   const [destinationAccount, setDestinationAccount] = useState(accounts[1]?.name || accounts[0]?.name || "");
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState("2024-11-30");
+  const [date, setDate] = useState(todayDateKey());
   const [description, setDescription] = useState("Account transfer");
   const [step, setStep] = useState<1 | 2>(1);
   const [error, setError] = useState("");
@@ -33,7 +34,7 @@ function AccountTransferModal({ accounts, balances, onClose, onTransfer }: Accou
     if (!date) return "Choose a transfer date.";
     return "";
   };
-  const continueToSummary = (event: React.FormEvent) => {
+  const continueToSummary = (event: FormEvent) => {
     event.preventDefault();
     const validationError = validate();
     if (validationError) return setError(validationError);

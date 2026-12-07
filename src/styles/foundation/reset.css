@@ -1,0 +1,35 @@
+:where(*, *::before, *::after) {
+  box-sizing: border-box;
+}
+
+:where(html) {
+  min-width: 320px;
+  text-rendering: optimizeLegibility;
+}
+
+:where(body) {
+  min-width: 320px;
+  margin: 0;
+}
+
+:where(button, input, select, textarea) {
+  font: inherit;
+}
+
+:where(button) {
+  cursor: pointer;
+}
+
+:where(button:disabled, input:disabled, select:disabled, textarea:disabled) {
+  cursor: not-allowed;
+}
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-accent) 34%, transparent);
+  outline-offset: 2px;
+}
+
+::selection {
+  color: #FFFFFF;
+  background: var(--color-primary);
+}

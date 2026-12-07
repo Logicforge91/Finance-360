@@ -1,4 +1,5 @@
 import type { Budget, Goal, Transaction, TransactionType, WorkspaceMember } from "../../types/finance.ts";
+import { canViewRecord } from "../../services/accessControl.ts";
 
 export type ReportScope = "authorized" | "mine" | "shared";
 export type ReportTransactionType = "all" | TransactionType;
@@ -71,12 +72,12 @@ export function selectReportTransactions(transactions: Transaction[], filters: R
 
 export function selectReportBudgets(budgets: Budget[], member?: WorkspaceMember) {
   if (!member || member.status !== "active" || !member.access.viewReports) return [];
-  return budgets.filter((budget) => budget.scope === "Family" || budget.scope === member.name);
+  return budgets.filter((budget) => budget.scope === "Family" ? member.access.viewSharedRecords : member.access.manageOwnRecords && budget.scope === member.name);
 }
 
 export function selectReportGoals(goals: Goal[], member?: WorkspaceMember) {
   if (!member || member.status !== "active" || !member.access.viewReports) return [];
-  return goals.filter((goal) => goal.visibility === "shared" ? member.access.viewSharedRecords : goal.owner === member.name);
+  return goals.filter((goal) => canViewRecord(member, goal.visibility, goal.owner));
 }
 
 export function summarizeReportTransactions(transactions: Transaction[]): ReportTotals {
@@ -169,6 +170,7 @@ export function formatMonthLabel(key: string) {
 function isAuthorizedTransaction(transaction: Transaction, member: WorkspaceMember | undefined, scope: ReportScope) {
   if (!member || member.status !== "active" || !member.access.viewReports) return false;
   const isMine = (transaction.owner || transaction.member) === member.name;
+  if (!canViewRecord(member, transaction.visibility || "shared", transaction.owner || transaction.member)) return false;
   const isShared = transaction.visibility !== "private" && member.access.viewSharedRecords;
   if (scope === "mine") return isMine;
   if (scope === "shared") return isShared;

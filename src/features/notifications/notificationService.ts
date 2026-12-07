@@ -1,5 +1,6 @@
 import { getBillOccurrences, todayKey } from "../bills/billService.ts";
 import type { Bill, Budget, FinanceNotification, Goal, Loan, NotificationPreference, NotificationType, Transaction, WorkspaceInvitation, WorkspaceMember } from "../../types/finance.ts";
+import { canViewRecord } from "../../services/accessControl.ts";
 
 type NotificationGenerationInput = {
   bills: Bill[];
@@ -153,7 +154,7 @@ function pushNotification(target: FinanceNotification[], input: { type: Notifica
 }
 
 function getAudience(owner: string, visibility: "private" | "shared", members: WorkspaceMember[]) {
-  return members.filter((member) => member.status === "active" && (visibility === "shared" ? member.access.viewSharedRecords : member.name === owner)).map((member) => member.id);
+  return members.filter((member) => canViewRecord(member, visibility, owner)).map((member) => member.id);
 }
 
 function getPreference(preferences: NotificationPreference[], type: NotificationType) {

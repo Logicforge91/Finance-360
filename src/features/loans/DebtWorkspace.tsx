@@ -5,6 +5,7 @@ import PageIntro from "../../components/layout/PageIntro.tsx";
 import type { Account, Loan, LoanDraft, LoanPayment, LoanPaymentDraft, LoanType } from "../../types/finance.ts";
 import { formatCurrency } from "../../utils/formatCurrency.ts";
 import { cn } from "../../utils/classNames.ts";
+import { todayDateKey } from "../../utils/date.ts";
 import { loanDueState, loanMetrics } from "./loanService.ts";
 
 type DebtWorkspaceProps = {
@@ -65,9 +66,9 @@ function LoanFormModal({ initialLoan, onClose, onSave }: { initialLoan: Loan | n
   const [principal, setPrincipal] = useState(initialLoan ? String(initialLoan.principal) : "");
   const [interestRate, setInterestRate] = useState(initialLoan ? String(initialLoan.interestRate) : "");
   const [tenureMonths, setTenureMonths] = useState(initialLoan ? String(initialLoan.tenureMonths) : "");
-  const [startDate, setStartDate] = useState(initialLoan?.startDate || "2026-12-05");
+  const [startDate, setStartDate] = useState(initialLoan?.startDate || todayDateKey());
   const [emi, setEmi] = useState(initialLoan ? String(initialLoan.emi) : "");
-  const [dueDate, setDueDate] = useState(initialLoan?.dueDate || "2026-12-10");
+  const [dueDate, setDueDate] = useState(initialLoan?.dueDate || todayDateKey());
   const [owner, setOwner] = useState(initialLoan?.owner || "Family");
   const [visibility, setVisibility] = useState<"private" | "shared">(initialLoan?.visibility || "shared");
   const [error, setError] = useState("");
@@ -81,7 +82,7 @@ function LoanFormModal({ initialLoan, onClose, onSave }: { initialLoan: Loan | n
 }
 
 function LoanPaymentForm({ loan, accounts, initialPayment, onCancel, onSave }: { loan: Loan; accounts: Account[]; initialPayment: LoanPayment | null; onCancel: () => void; onSave: (draft: LoanPaymentDraft) => void }) {
-  const [date, setDate] = useState(initialPayment?.date || "2026-12-05");
+  const [date, setDate] = useState(initialPayment?.date || todayDateKey());
   const [amount, setAmount] = useState(initialPayment ? String(initialPayment.amount) : String(loan.emi));
   const [principal, setPrincipal] = useState(initialPayment ? String(initialPayment.principal) : String(loanMetrics(loan).estimatedPrincipal));
   const [interest, setInterest] = useState(initialPayment ? String(initialPayment.interest) : String(loanMetrics(loan).estimatedInterest));

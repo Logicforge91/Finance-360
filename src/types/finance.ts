@@ -2,6 +2,7 @@ export type MemberRole = "Owner" | "Partner" | "Teen account" | "Child savings";
 export type TransactionType = "income" | "expense" | "refund" | "transfer";
 export type TransactionStatus = "posted" | "pending" | "needs_review";
 export type UserRole = "Admin" | "Member" | "Viewer";
+export type ThemePreference = "light" | "dark" | "system";
 export type AccountType = "cash" | "bank" | "joint" | "wallet" | "credit_card";
 export type CategoryType = "income" | "expense";
 
@@ -207,6 +208,7 @@ export type AccountTransferDraft = {
   amount: number;
   date: string;
   description: string;
+  owner?: string;
 };
 
 export type Budget = {

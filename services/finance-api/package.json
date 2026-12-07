@@ -1,0 +1,16 @@
+{
+  "name": "finance-360-api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Dedicated HTTP service for Finance 360 family workspaces.",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "mysql2": "^3.26.1"
+  }
+}

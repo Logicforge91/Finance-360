@@ -9,5 +9,7 @@ dist/
 *.log
 *.tsbuildinfo
 
+services/finance-api/data/*.json
+
 .vscode/
 .idea/

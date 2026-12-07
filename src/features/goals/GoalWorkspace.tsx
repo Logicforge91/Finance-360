@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../../components/ui/Icon.tsx";
 import CardHeading from "../../components/ui/CardHeading.tsx";
 import PageIntro from "../../components/layout/PageIntro.tsx";
 import { cn } from "../../utils/classNames.ts";
 import { formatCurrency } from "../../utils/formatCurrency.ts";
+import { todayDateKey } from "../../utils/date.ts";
 import type { Account, Goal, GoalContribution, GoalDraft, GoalContributionType } from "../../types/finance.ts";
 
 type GoalWorkspaceProps = {
@@ -82,13 +83,13 @@ function GoalDetailModal({ goal, accounts, canMutate, onClose, onEdit, onContrib
 function ContributionForm({ mode, accounts, saved, onCancel, onSave }: { mode: GoalContributionType; accounts: Account[]; saved: number; onCancel: () => void; onSave: (contribution: Omit<GoalContribution, "id">) => void }) {
   const [type, setType] = useState<"earmark" | "deposit">(mode === "withdrawal" ? "deposit" : mode);
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState("2026-12-05");
+  const [date, setDate] = useState(todayDateKey());
   const [linkedAccount, setLinkedAccount] = useState(accounts[0]?.name || "");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const numericAmount = Number(amount);
   const activeType = mode === "withdrawal" ? "withdrawal" : type;
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) return setError("Enter a positive contribution amount.");
     if (activeType === "withdrawal" && numericAmount > saved) return setError("Withdrawal cannot be greater than the saved amount.");
@@ -113,7 +114,7 @@ function GoalFormModal({ initialGoal, onClose, onSave }: { initialGoal: Goal | n
   const [visibility, setVisibility] = useState<"private" | "shared">(initialGoal?.visibility || "shared");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
     if (pending) return;
     const numericTarget = Number(target);

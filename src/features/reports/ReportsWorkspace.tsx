@@ -3,7 +3,7 @@ import AccessDeniedState from "../../components/common/AccessDeniedState.tsx";
 import CardHeading from "../../components/ui/CardHeading.tsx";
 import Icon from "../../components/ui/Icon.tsx";
 import PageIntro from "../../components/layout/PageIntro.tsx";
-import type { Budget, Goal, Transaction, UserRole, WorkspaceMember } from "../../types/finance.ts";
+import type { Budget, Goal, Transaction, WorkspaceMember } from "../../types/finance.ts";
 import {
   buildBudgetReportRows,
   buildCategoryReportRows,
@@ -34,7 +34,6 @@ type ReportsWorkspaceProps = {
   budgets: Budget[];
   goals: Goal[];
   members: WorkspaceMember[];
-  currentRole: UserRole;
   currentMemberId: string;
   currency: string;
   announce: (message: string) => void;
@@ -46,7 +45,7 @@ const todayKey = () => {
 };
 
 const initialFilters = (): ReportFilters => ({
-  startDate: "2024-01-01",
+  startDate: `${new Date().getFullYear()}-01-01`,
   endDate: todayKey(),
   account: "All accounts",
   category: "All categories",
@@ -55,7 +54,7 @@ const initialFilters = (): ReportFilters => ({
   scope: "authorized",
 });
 
-export default function ReportsWorkspace({ transactions, budgets, goals, members, currentRole, currentMemberId, currency, announce }: ReportsWorkspaceProps) {
+export default function ReportsWorkspace({ transactions, budgets, goals, members, currentMemberId, currency, announce }: ReportsWorkspaceProps) {
   const [filters, setFilters] = useState<ReportFilters>(initialFilters);
   const [selectedReport, setSelectedReport] = useState<ReportKind | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
@@ -64,19 +63,17 @@ export default function ReportsWorkspace({ transactions, budgets, goals, members
   const canViewReports = currentMember?.status === "active" && currentMember.access.viewReports;
 
   if (!canViewReports) {
-    return <><PageIntro eyebrow="Authorized financial history" title="Reports & analytics" description="Explore filtered family finance history with the access rules assigned to your workspace role.">{null}</PageIntro><AccessDeniedState label="Reports & analytics" /></>;
+    return <><PageIntro eyebrow="Authorized financial history" title="Reports & analytics" description="Explore filtered family finance history from your signed-in owner account.">{null}</PageIntro><AccessDeniedState label="Reports & analytics" /></>;
   }
 
-  return <ReportsContent transactions={transactions} budgets={budgets} goals={goals} members={members} currentMember={currentMember} currentRole={currentRole} currency={currency} filters={filters} setFilters={setFilters} selectedReport={selectedReport} setSelectedReport={setSelectedReport} exportOpen={exportOpen} setExportOpen={setExportOpen} announce={announce} />;
+  return <ReportsContent transactions={transactions} budgets={budgets} goals={goals} currentMember={currentMember} currency={currency} filters={filters} setFilters={setFilters} selectedReport={selectedReport} setSelectedReport={setSelectedReport} exportOpen={exportOpen} setExportOpen={setExportOpen} announce={announce} />;
 }
 
-function ReportsContent({ transactions, budgets, goals, members, currentMember, currentRole, currency, filters, setFilters, selectedReport, setSelectedReport, exportOpen, setExportOpen, announce }: {
+function ReportsContent({ transactions, budgets, goals, currentMember, currency, filters, setFilters, selectedReport, setSelectedReport, exportOpen, setExportOpen, announce }: {
   transactions: Transaction[];
   budgets: Budget[];
   goals: Goal[];
-  members: WorkspaceMember[];
   currentMember: WorkspaceMember;
-  currentRole: UserRole;
   currency: string;
   filters: ReportFilters;
   setFilters: (next: ReportFilters | ((current: ReportFilters) => ReportFilters)) => void;
@@ -100,7 +97,7 @@ function ReportsContent({ transactions, budgets, goals, members, currentMember, 
   const accounts = unique(optionTransactions.map((transaction) => transaction.account).filter(Boolean) as string[]);
   const categories = unique(optionTransactions.map((transaction) => transaction.category));
   const memberNames = unique(optionTransactions.map((transaction) => transaction.member || transaction.owner).filter(Boolean) as string[]);
-  const filterSummary = `${formatDate(filters.startDate)} – ${formatDate(filters.endDate)} · ${currency} · ${scopeLabel(filters.scope)} · ${currentRole}`;
+  const filterSummary = `${formatDate(filters.startDate)} – ${formatDate(filters.endDate)} · ${currency} · ${scopeLabel(filters.scope)}`;
 
   return <>
     <PageIntro eyebrow="Authorized financial history" title="Reports & analytics" description="Turn your permitted ledger into clear income, spending, cash flow, budget and savings views.">

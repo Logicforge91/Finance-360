@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Icon from "../../components/ui/Icon.tsx";
 import { cn } from "../../utils/classNames.ts";
+import { todayDateKey } from "../../utils/date.ts";
 import type { Account, AccountDraft, AccountType } from "../../types/finance.ts";
 
 type AccountFormModalProps = {
@@ -21,7 +22,7 @@ function AccountFormModal({ initialAccount, onClose, onSave }: AccountFormModalP
   const [name, setName] = useState(initialAccount?.name || "");
   const [type, setType] = useState<AccountType>(initialAccount?.type || "bank");
   const [openingBalance, setOpeningBalance] = useState(initialAccount ? String(initialAccount.openingBalance) : "");
-  const [openingDate, setOpeningDate] = useState(initialAccount?.openingDate || "2024-11-30");
+  const [openingDate, setOpeningDate] = useState(initialAccount?.openingDate || todayDateKey());
   const [currency, setCurrency] = useState(initialAccount?.currency || "INR");
   const [owner, setOwner] = useState(initialAccount?.owner || "Alex Morgan");
   const [visibility, setVisibility] = useState<"private" | "shared">(initialAccount?.visibility || "shared");
@@ -29,7 +30,7 @@ function AccountFormModal({ initialAccount, onClose, onSave }: AccountFormModalP
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
     if (pending) return;
     const numericOpeningBalance = Number(openingBalance);
