@@ -16,6 +16,7 @@ import { createAccount, createInvitation, createTransaction, deleteTransaction a
 import { ApiError, setApiSession } from "../../services/api/client.ts";
 import { useSingleUserSession } from "../session/useSingleUserSession.ts";
 import { useConfirm } from "../../components/common/ConfirmationProvider.tsx";
+import { ensureWorkspacePath, getWorkspaceLabel, getWorkspacePath } from "../routes/workspaceRoutes.ts";
 
 const emptyFamilyWorkspace: FamilyWorkspaceModel = {
   id: "",
@@ -29,7 +30,7 @@ export type FinanceWorkspaceState = ReturnType<typeof useFinanceWorkspace>;
 export function useFinanceWorkspace() {
   const { authenticated, signIn, signOut, session, role } = useSingleUserSession();
   const confirmAction = useConfirm();
-  const [activeNav, setActiveNav] = useState("Dashboard");
+  const [activeNav, setActiveNav] = useState(() => typeof window === "undefined" ? "Dashboard" : getWorkspaceLabel(window.location.pathname) || "Dashboard");
   const [selectedMonth, setSelectedMonth] = useState(currentDashboardMonth);
   const [period, setPeriod] = useState("This month");
   const [showModal, setShowModal] = useState(false);
@@ -72,7 +73,33 @@ export function useFinanceWorkspace() {
     announceTimeout.current = window.setTimeout(() => setToast(""), 2800);
   }, []);
 
-  const handleNav = useCallback((label: string) => { setActiveNav(label); setMobileNavOpen(false); }, []);
+  const handleNav = useCallback((label: string) => {
+    const path = getWorkspacePath(label);
+    if (window.location.pathname !== path || window.location.hash) window.history.pushState({ financeRoute: label }, "", path);
+    setActiveNav(label);
+    setMobileNavOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!authenticated) return undefined;
+
+    const currentPath = ensureWorkspacePath(window.location.pathname);
+    if (window.location.pathname !== currentPath || window.location.hash) window.history.replaceState({ financeRoute: getWorkspaceLabel(currentPath) || "Dashboard" }, "", currentPath);
+
+    const handlePopState = () => {
+      const label = getWorkspaceLabel(window.location.pathname);
+      if (label) {
+        setActiveNav(label);
+        setMobileNavOpen(false);
+      } else {
+        window.history.replaceState({ financeRoute: "Dashboard" }, "", "/dashboard");
+        setActiveNav("Dashboard");
+      }
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [authenticated]);
 
   const hydrateWorkspace = useCallback(async (quiet = false) => {
     if (!session) return;

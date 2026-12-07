@@ -9,7 +9,7 @@ import type { ThemePreference } from "../types/finance.ts";
 type AppLayoutProps = {
   children: ReactNode;
   activeNav: string;
-  navItems: Array<{ label: string; route: string; icon: string }>;
+  navItems: Array<{ label: string; route: string; path: string; icon: string }>;
   theme: "light" | "dark";
   themePreference: ThemePreference;
   sidebarCollapsed: boolean;
@@ -56,7 +56,16 @@ export default function AppLayout({
 
   return (
     <div className={cn("app-shell", theme === "dark" && "theme-dark")}>
-      <a className="skip-link" href="#main-content">Skip to content</a>
+      <a
+        className="skip-link"
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }}
+      >
+        Skip to content
+      </a>
 
       <Sidebar
         activeNav={activeNav}
@@ -80,7 +89,7 @@ export default function AppLayout({
         />
       )}
 
-      <main className="main-content" id="main-content">
+      <main className="main-content" id="main-content" tabIndex={-1}>
         <Header
           activeNav={activeNav}
           themePreference={themePreference}

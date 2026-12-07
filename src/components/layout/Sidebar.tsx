@@ -1,7 +1,7 @@
 import Icon from "../ui/Icon.tsx";
 import { cn } from "../../utils/classNames.ts";
 
-type NavigationItem = { label: string; route: string; icon: string };
+type NavigationItem = { label: string; route: string; path: string; icon: string };
 
 type SidebarProps = {
   activeNav: string;
@@ -57,10 +57,10 @@ export default function Sidebar({
       aria-label="Finance 360 navigation"
     >
       <div className="sidebar-brand-row">
-        <button className="brand-lockup" onClick={() => navigate("Dashboard")} aria-label="Open dashboard">
+        <a className="brand-lockup" href="/dashboard" onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate("Dashboard"); }} aria-label="Open dashboard">
           <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
           <span className="brand-copy"><strong>Finance<span>360</span></strong><small>{workspaceName}</small></span>
-        </button>
+        </a>
         <button
           className="sidebar-collapse"
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -80,18 +80,19 @@ export default function Sidebar({
               <div className="sidebar-nav-group" key={group.label}>
                 <div className="sidebar-section-label">{group.label}</div>
                 {groupItems.map((item) => (
-                  <button
+                  <a
+                    href={item.path}
                     key={item.route}
                     className={cn("nav-item", activeNav === item.route && "active")}
                     aria-label={item.label}
                     aria-current={activeNav === item.route ? "page" : undefined}
                     title={collapsed ? item.label : undefined}
-                    onClick={() => navigate(item.route)}
+                    onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate(item.route); }}
                   >
                     <Icon name={item.icon} size={18} />
                     <span>{item.label}</span>
                     {item.label === "Notifications" && notificationCount > 0 && <em>{notificationCount > 99 ? "99+" : notificationCount}</em>}
-                  </button>
+                  </a>
                 ))}
               </div>
             );
