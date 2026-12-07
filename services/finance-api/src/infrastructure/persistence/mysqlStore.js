@@ -23,7 +23,7 @@ export class MysqlStore extends MemoryStore {
         "SELECT payload FROM finance360_snapshots WHERE id = ?",
         [snapshotId],
       );
-      store.loadSnapshot(rows[0]?.payload || createEmptyData());
+      store.loadSnapshot(parsePayload(rows[0]?.payload));
 
       if (!rows[0]) {
         await store.persist();
@@ -89,4 +89,10 @@ function toMysqlPoolOptions(connectionString, connectionLimit) {
     queueLimit: 0,
     charset: "utf8mb4",
   };
+}
+
+function parsePayload(value) {
+  if (!value) return createEmptyData();
+  if (typeof value === "string") return JSON.parse(value);
+  return value;
 }

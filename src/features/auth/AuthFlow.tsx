@@ -64,6 +64,9 @@ function AuthFlow({ onAuthenticated }: AuthFlowProps) {
     setError("");
     setNotice("");
     setPending(false);
+    if (nextStage === "register") {
+      setForm((current) => ({ ...current, password: "", confirmation: "" }));
+    }
   };
 
   const validateEmail = (email: string) => /^\S+@\S+\.\S+$/.test(email.trim());
@@ -72,13 +75,27 @@ function AuthFlow({ onAuthenticated }: AuthFlowProps) {
     event.preventDefault();
     if (pending) return;
     setError("");
-    if (!validateEmail(form.email) || form.password.length < 8) {
-      setError("We couldn't sign you in with those details.");
+    if (!validateEmail(form.email)) {
+      setError(stage === "register" ? "Enter a valid email address to create your account." : "Enter a valid email address to sign in.");
       return;
     }
-    if (stage === "register" && (!form.name.trim() || form.password !== form.confirmation)) {
-      setError("We couldn't create your account with those details.");
+    if (form.password.length < 8) {
+      setError(stage === "register" ? "Your password must contain at least 8 characters." : "We couldn't sign you in with those details.");
       return;
+    }
+    if (stage === "register") {
+      if (!form.name.trim()) {
+        setError("Enter your name to create your account.");
+        return;
+      }
+      if (!form.familyName.trim()) {
+        setError("Enter a family name to create your workspace.");
+        return;
+      }
+      if (form.password !== form.confirmation) {
+        setError("Your passwords do not match.");
+        return;
+      }
     }
     setPending(true);
     try {
