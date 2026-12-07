@@ -222,3 +222,11 @@ test("admins can manage invitations and member access server-side", async () => 
   });
   assert.equal(denied.status, 403);
 });
+
+test("audit log records successful workspace mutations without private payloads", async () => {
+  const result = await request("/api/v1/workspaces/family-morgan/audit-log", { userId: "member-alex" });
+  assert.equal(result.status, 200);
+  assert.equal(Array.isArray(result.body.data), true);
+  assert.equal(result.body.data.some((event) => event.action === "created" && event.resourceType === "transactions"), true);
+  assert.equal(result.body.data.every((event) => !("body" in event) && !("password" in event)), true);
+});

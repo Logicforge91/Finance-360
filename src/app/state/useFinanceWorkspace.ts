@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Account, AccountDraft, AccountTransferDraft, Asset, AssetDraft, AssetTransactionDraft, AssetValuationDraft, Bill, BillDraft, BillOccurrence, BillPaymentDraft, Budget, BudgetDraft, Category, CategoryDraft, ExpenseSplit, ExpenseSplitDraft, FamilyAccess, FamilyInvitationDraft, FamilyWorkspace as FamilyWorkspaceModel, Goal, GoalContribution, GoalDraft, Loan, LoanDraft, LoanPaymentDraft, NotificationPreference, SplitSettlementDraft, Transaction, UserRole, WorkspaceMember } from "../../types/finance.ts";
+import type { Account, AccountDraft, AccountTransferDraft, Asset, AssetDraft, AssetTransactionDraft, AssetValuationDraft, AuditEvent, Bill, BillDraft, BillOccurrence, BillPaymentDraft, Budget, BudgetDraft, Category, CategoryDraft, ExpenseSplit, ExpenseSplitDraft, FamilyAccess, FamilyInvitationDraft, FamilyWorkspace as FamilyWorkspaceModel, Goal, GoalContribution, GoalDraft, Loan, LoanDraft, LoanPaymentDraft, NotificationPreference, SplitSettlementDraft, Transaction, UserRole, WorkspaceMember } from "../../types/finance.ts";
 import { upsertBudget } from "../../features/budgets/budgetService.ts";
 import { appendGoalContribution, toggleGoalArchived, upsertGoal } from "../../features/goals/goalService.ts";
 import { correctLoanPayment, recordLoanPayment, upsertLoan } from "../../features/loans/loanService.ts";
@@ -52,6 +52,7 @@ export function useFinanceWorkspace() {
   const [familyWorkspace, setFamilyWorkspace] = useState<FamilyWorkspaceModel>(emptyFamilyWorkspace);
   const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreference[]>([]);
   const [readNotificationIds, setReadNotificationIds] = useState<string[]>([]);
+  const [auditLog, setAuditLog] = useState<AuditEvent[]>([]);
   const [toast, setToast] = useState("");
   const { preference: themePreference, resolvedTheme, setPreference: setThemePreference } = useThemePreference();
   const announceTimeout = useRef<number | undefined>(undefined);
@@ -100,6 +101,7 @@ export function useFinanceWorkspace() {
       setExpenseSplits(bundle.data.expenseSplits as ExpenseSplit[]);
       setNotificationPreferences(createDefaultNotificationPreferences(bundle.data.notificationPreferences as NotificationPreference[]));
       setReadNotificationIds(bundle.data.readNotificationIds || []);
+      setAuditLog(bundle.auditLog || []);
       moduleDataHydrated.current = true;
       setWorkspaceError("");
       setWorkspaceErrorCode("");
@@ -135,6 +137,7 @@ export function useFinanceWorkspace() {
     setExpenseSplits([]);
     setNotificationPreferences([]);
     setReadNotificationIds([]);
+    setAuditLog([]);
     setFamilyWorkspace(emptyFamilyWorkspace);
     if (!authenticated || !session) {
       setWorkspaceStatus("idle");
@@ -338,7 +341,7 @@ export function useFinanceWorkspace() {
   const markAllNotificationsRead = () => setReadNotificationIds((current) => [...new Set([...current, ...visibleNotifications.map((notification) => notification.id)])]);
   const updateNotificationPreference = (preference: NotificationPreference) => setNotificationPreferences((current) => current.some((item) => item.type === preference.type) ? current.map((item) => item.type === preference.type ? preference : item) : [...current, preference]);
 
-  return { authenticated, signIn, signOut, activeNav, handleNav, selectedMonth, setSelectedMonth, monthLabel, period, setPeriod, showModal, setShowModal, editingTransaction, setEditingTransaction, mobileNavOpen, setMobileNavOpen, sidebarCollapsed, setSidebarCollapsed, workspaceStatus, workspaceError, workspaceErrorCode, workspaceErrorKind, reloadWorkspace: () => hydrateWorkspace(), currentMemberId, currentMember, singleUserRole, currentOwner, canMutate, canManageSharedRecords, transactions: authorizedTransactions, accounts: authorizedAccounts, budgets: authorizedBudgets, goals: authorizedGoals, loans: authorizedLoans, assets: authorizedAssets, bills: authorizedBills, expenseSplits: authorizedSplits, categoryRecords, familyWorkspace, notificationPreferences, visibleNotifications, netWorthSummary, activeCategoryOptions, themePreference, resolvedTheme, setThemePreference, toast, dismissToast: () => setToast(""), announce, addTransaction, saveTransaction, deleteTransaction, importTransactions, saveAccount, archiveAccount, reconcileAccount, transferBetweenAccounts, saveBudget, saveGoal, addGoalContribution, archiveGoal, saveLoan, saveLoanPayment, correctPayment, saveAsset, saveAssetValuation, saveAssetTransaction, saveBill, saveBillPayment, rescheduleBill, skipBill, inviteFamilyMember, resendFamilyInvitation, revokeFamilyInvitation, updateFamilyMember, removeFamilyMember, saveFamilySettings, saveExpenseSplit, saveSplitSettlement, saveCategory, archiveCategory, markNotificationRead, markAllNotificationsRead, updateNotificationPreference };
+  return { authenticated, signIn, signOut, activeNav, handleNav, selectedMonth, setSelectedMonth, monthLabel, period, setPeriod, showModal, setShowModal, editingTransaction, setEditingTransaction, mobileNavOpen, setMobileNavOpen, sidebarCollapsed, setSidebarCollapsed, workspaceStatus, workspaceError, workspaceErrorCode, workspaceErrorKind, reloadWorkspace: () => hydrateWorkspace(), currentMemberId, currentMember, singleUserRole, currentOwner, canMutate, canManageSharedRecords, transactions: authorizedTransactions, accounts: authorizedAccounts, budgets: authorizedBudgets, goals: authorizedGoals, loans: authorizedLoans, assets: authorizedAssets, bills: authorizedBills, expenseSplits: authorizedSplits, categoryRecords, familyWorkspace, auditLog, notificationPreferences, visibleNotifications, netWorthSummary, activeCategoryOptions, themePreference, resolvedTheme, setThemePreference, toast, dismissToast: () => setToast(""), announce, addTransaction, saveTransaction, deleteTransaction, importTransactions, saveAccount, archiveAccount, reconcileAccount, transferBetweenAccounts, saveBudget, saveGoal, addGoalContribution, archiveGoal, saveLoan, saveLoanPayment, correctPayment, saveAsset, saveAssetValuation, saveAssetTransaction, saveBill, saveBillPayment, rescheduleBill, skipBill, inviteFamilyMember, resendFamilyInvitation, revokeFamilyInvitation, updateFamilyMember, removeFamilyMember, saveFamilySettings, saveExpenseSplit, saveSplitSettlement, saveCategory, archiveCategory, markNotificationRead, markAllNotificationsRead, updateNotificationPreference };
 }
 
 function toWorkspaceMember(member: { id: string; name: string; email: string; role: "Admin" | "Member" | "Viewer"; status: "active" | "revoked"; isOwner?: boolean; access: WorkspaceMember["access"] }): WorkspaceMember {

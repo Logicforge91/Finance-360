@@ -105,6 +105,17 @@ export type FamilyWorkspace = {
   invitations: WorkspaceInvitation[];
 };
 
+export type AuditEvent = {
+  id: string;
+  action: string;
+  resourceType: string;
+  resourceId?: string;
+  actorId: string;
+  actorName: string;
+  summary: string;
+  timestamp: string;
+};
+
 export type FamilyInvitationDraft = {
   email: string;
   role: UserRole;

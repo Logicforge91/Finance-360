@@ -87,10 +87,11 @@ export default function WorkspaceRouter({ state }: WorkspaceRouterProps): ReactN
     updateNotificationPreference,
     canMutate,
     canManageSharedRecords,
+    auditLog,
   } = state;
 
   if (activeNav === "Dashboard") {
-    return <DashboardWorkspace period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={transactions} budgets={budgets} bills={bills} goals={goals} members={familyWorkspace.members} currentMember={currentMember} currentUserName={currentMember?.name || currentOwner} onNavigate={handleNav} announce={announce} canMutate={canMutate} netWorthSummary={netWorthSummary} />;
+    return <DashboardWorkspace period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={transactions} budgets={budgets} bills={bills} loans={loans} goals={goals} members={familyWorkspace.members} currentMember={currentMember} currentUserName={currentMember?.name || currentOwner} onNavigate={handleNav} announce={announce} canMutate={canMutate} netWorthSummary={netWorthSummary} />;
   }
   if (activeNav === "Transactions") {
     return <TransactionWorkspace transactions={transactions} onCreate={() => { setEditingTransaction(null); setShowModal(true); }} onEdit={(transaction) => { setEditingTransaction(transaction); setShowModal(true); }} onDelete={deleteTransaction} onImport={importTransactions} canMutate={canMutate} />;
@@ -132,7 +133,7 @@ export default function WorkspaceRouter({ state }: WorkspaceRouterProps): ReactN
     return <NetWorthWorkspace announce={announce} canMutate summary={netWorthSummary} />;
   }
   if (activeNav === "Settings") {
-    return <SettingsWorkspace settings={familyWorkspace.settings} members={familyWorkspace.members} themePreference={themePreference} onThemePreferenceChange={setThemePreference} onSaveSettings={saveFamilySettings} onNavigate={handleNav} announce={announce} />;
+    return <SettingsWorkspace settings={familyWorkspace.settings} members={familyWorkspace.members} auditLog={auditLog} themePreference={themePreference} onThemePreferenceChange={setThemePreference} onSaveSettings={saveFamilySettings} onNavigate={handleNav} announce={announce} />;
   }
   return <FeaturePlaceholder label={activeNav} role={singleUserRole} announce={announce} />;
 }

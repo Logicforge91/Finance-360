@@ -1,3 +1,4 @@
+import type { AuditEvent } from "../../types/finance.ts";
 import type { ApiSession } from "./client.ts";
 import { apiRequest } from "./client.ts";
 
@@ -59,6 +60,7 @@ export type WorkspaceBundle = {
   accounts: ApiAccount[];
   transactions: ApiTransaction[];
   data: ApiWorkspaceData;
+  auditLog: AuditEvent[];
 };
 
 export type ApiWorkspaceData = {
@@ -84,14 +86,15 @@ export async function loginUser(input: { email: string; password: string }) {
 }
 
 export async function loadWorkspace(session: ApiSession): Promise<WorkspaceBundle> {
-  const [me, members, accounts, transactions, data] = await Promise.all([
+  const [me, members, accounts, transactions, data, auditLog] = await Promise.all([
     apiRequest<ApiMeResponse>(`/me?workspaceId=${encodeURIComponent(session.workspaceId)}`),
     apiRequest<{ data: ApiMember[]; invitations?: WorkspaceBundle["invitations"] }>(`/workspaces/${session.workspaceId}/members`),
     apiRequest<{ data: ApiAccount[] }>(`/workspaces/${session.workspaceId}/accounts`),
-    apiRequest<{ data: ApiTransaction[] }>(`/workspaces/${session.workspaceId}/transactions?pageSize=100`),
-    apiRequest<{ data: ApiWorkspaceData }>(`/workspaces/${session.workspaceId}/data`),
+    apiRequest<{ data: ApiTransaction[] }>("/workspaces/" + session.workspaceId + "/transactions?pageSize=100"),
+    apiRequest<{ data: ApiWorkspaceData }>("/workspaces/" + session.workspaceId + "/data"),
+    apiRequest<{ data: AuditEvent[] }>("/workspaces/" + session.workspaceId + "/audit-log"),
   ]);
-  return { me, members: members.data, invitations: members.invitations || [], accounts: accounts.data, transactions: transactions.data, data: data.data };
+  return { me, members: members.data, invitations: members.invitations || [], accounts: accounts.data, transactions: transactions.data, data: data.data, auditLog: auditLog.data };
 }
 
 export async function saveWorkspaceData(session: ApiSession, data: ApiWorkspaceData) {

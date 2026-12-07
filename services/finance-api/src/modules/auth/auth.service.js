@@ -42,6 +42,7 @@ export async function register({ request, store, maxBodyBytes }) {
     accounts: [],
     transactions: [],
     data: {},
+    auditLog: [],
   };
   store.addUser({ id: userId, name, email, passwordSalt, passwordHash, memberId, workspaceId });
   store.addWorkspace(workspace);

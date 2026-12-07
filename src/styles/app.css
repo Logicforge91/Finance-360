@@ -2426,6 +2426,135 @@ body {
   box-shadow: none;
 }
 
+.forecast-card,
+.debt-simulator-card,
+.settings-audit-card {
+  margin-top: 18px;
+}
+
+.forecast-confidence,
+.estimate-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border: 1px solid var(--app-border);
+  border-radius: 99px;
+  color: var(--app-muted);
+  background: var(--app-surface-soft);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.forecast-confidence.high { color: var(--app-income); border-color: #b7e6df; background: var(--app-surface-tint); }
+.forecast-confidence.medium { color: var(--app-warning); }
+.forecast-grid,
+.debt-simulator-results {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.forecast-grid > div,
+.debt-simulator-results > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 13px;
+  background: var(--app-surface-soft);
+}
+
+.forecast-grid span,
+.debt-simulator-results span,
+.forecast-grid small,
+.debt-simulator-results small {
+  color: var(--app-muted);
+  font-size: 10px;
+}
+
+.forecast-grid strong,
+.debt-simulator-results strong {
+  color: var(--app-text);
+  font: 750 18px var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-breakdown { margin-top: 18px; }
+.forecast-bar-track {
+  display: flex;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--app-border);
+}
+.forecast-bar-track i { display: block; min-width: 2px; height: 100%; }
+.forecast-bar-income { background: var(--app-income); }
+.forecast-bar-obligation { background: var(--app-expense); }
+.forecast-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 9px;
+  color: var(--app-muted);
+  font-size: 10px;
+}
+.forecast-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.forecast-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+.forecast-legend .legend-income { background: var(--app-income); }
+.forecast-legend .legend-expense { background: var(--app-expense); }
+.debt-simulator-controls {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  gap: 12px;
+  margin-top: 18px;
+}
+.debt-simulator-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 14px 0 0;
+  color: var(--app-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.settings-audit-list { display: grid; gap: 0; margin-top: 16px; }
+.settings-audit-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--app-border);
+}
+.settings-audit-row:last-child { border-bottom: 0; }
+.settings-audit-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  color: var(--app-primary);
+  background: var(--app-surface-tint);
+}
+.settings-audit-row > div { display: grid; min-width: 0; gap: 3px; }
+.settings-audit-row strong { overflow: hidden; color: var(--app-text); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.settings-audit-row small,
+.settings-audit-row > span:last-child { color: var(--app-muted); font-size: 9px; }
+.settings-audit-empty { margin-top: 16px; }
+
+@media (max-width: 760px) {
+  .forecast-grid,
+  .debt-simulator-results,
+  .debt-simulator-controls { grid-template-columns: 1fr; }
+  .forecast-legend { display: grid; }
+  .settings-audit-row { grid-template-columns: 30px minmax(0, 1fr); }
+  .settings-audit-row > span:last-child { grid-column: 2; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

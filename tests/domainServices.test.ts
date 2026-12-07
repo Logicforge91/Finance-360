@@ -3,9 +3,10 @@ import { buildAccountTransferTransactions } from "../src/features/accounts/accou
 import { getBillOccurrences, recordBillPayment } from "../src/features/bills/billService.ts";
 import { validateCategoryDraft } from "../src/features/categories/categoryService.ts";
 import { selectDashboardTotals, selectDashboardTransactions, shiftDashboardMonth } from "../src/features/dashboard/dashboardSelectors.ts";
+import { buildCashFlowForecast } from "../src/features/dashboard/forecastService.ts";
 import { summarizeNetWorth } from "../src/features/dashboard/netWorthService.ts";
 import { defaultAccessForRole, canRemoveMember, updateWorkspaceSettings } from "../src/features/family/familyService.ts";
-import { loanMetrics, recordLoanPayment } from "../src/features/loans/loanService.ts";
+import { loanMetrics, recordLoanPayment, simulateDebtPayoff } from "../src/features/loans/loanService.ts";
 import { allocateShares, createExpenseSplit, getSplitSettlementStatus, recordSplitSettlement } from "../src/features/expense-split/splitService.ts";
 import { finalizeReportTotals, selectReportTransactions, summarizeReportTransactions } from "../src/features/reports/reportService.ts";
 import { buildTransactionRecords, deleteTransactionRecords } from "../src/features/transactions/transactionService.ts";
@@ -109,6 +110,25 @@ describe("bills, loans, reports, and access boundaries", () => {
     const loan: Loan = { id: "loan", lender: "Bank", loanType: "Personal loan", principal: 10000, interestRate: 12, tenureMonths: 12, startDate: "2026-01-01", emi: 1000, dueDate: "2026-12-10", owner: "Alex Morgan", visibility: "shared", status: "active", payments: [] };
     const updated = recordLoanPayment([loan], loan.id, { date: "2026-12-05", amount: 1000, principal: 850, interest: 150, account: "Main checking" })[0];
     expect(loanMetrics(updated).outstandingPrincipal).toBe(9150);
+  });
+
+  it("simulates debt payoff strategies without mutating loan records", () => {
+    const loan: Loan = { id: "loan", lender: "Bank", loanType: "Personal loan", principal: 10000, interestRate: 12, tenureMonths: 12, startDate: "2026-01-01", emi: 1000, dueDate: "2026-12-10", owner: "Alex Morgan", visibility: "shared", status: "active", payments: [] };
+    const baseline = simulateDebtPayoff([loan]);
+    const accelerated = simulateDebtPayoff([loan], 500, "avalanche");
+    expect(accelerated.months).toBeLessThan(baseline.months);
+    expect(accelerated.totalInterest).toBeLessThan(baseline.totalInterest);
+    expect(loan.payments).toHaveLength(0);
+  });
+
+  it("forecasts scheduled bills and EMI separately from historical spending", () => {
+    const bill: Bill = { id: "bill", name: "Internet", amount: 1000, category: "Utilities", dueDate: "2026-12-10", frequency: "monthly", startDate: "2026-12-10", owner: "Family", visibility: "shared", occurrences: [] };
+    const loan: Loan = { id: "loan", lender: "Bank", loanType: "Personal loan", principal: 10000, interestRate: 12, tenureMonths: 12, startDate: "2026-01-01", emi: 500, dueDate: "2026-12-10", owner: "Alex Morgan", visibility: "shared", status: "active", payments: [] };
+    const forecast = buildCashFlowForecast({ balance: 5000, transactions: [transaction({ type: "income", amount: "+₹3000.00", date: "2026-12-01" }), transaction({ type: "expense", amount: "-₹900.00", date: "2026-12-05" })], bills: [bill], loans: [loan], today: "2026-12-07" });
+    expect(forecast.scheduledBills).toBe(1000);
+    expect(forecast.scheduledDebt).toBe(500);
+    expect(forecast.expectedIncome).toBe(1000);
+    expect(forecast.projectedBalance).toBeLessThan(5000);
   });
 
   it("excludes private records from another member and excludes transfers from report cash flow", () => {

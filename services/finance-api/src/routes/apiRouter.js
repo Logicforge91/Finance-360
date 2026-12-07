@@ -4,6 +4,7 @@ import { getAccount, getAccounts, patchAccount, postAccount, postAccountReconcil
 import { getMembers, getMe, getSummary, patchSettings } from "../modules/workspaces/workspace.controller.js";
 import { getWorkspaceData, updateWorkspaceData } from "../modules/workspaces/workspaceData.service.js";
 import { inviteMember, revokeMember, updateInvitation, updateMember } from "../modules/workspaces/member.service.js";
+import { getAuditLog } from "../modules/workspaces/audit.service.js";
 import { getTransaction, getTransactions, patchTransaction, postTransaction, removeTransaction } from "../modules/transactions/transaction.controller.js";
 import { requireWorkspaceContext } from "../modules/workspaces/workspace.service.js";
 import { HttpError } from "../shared/errors/httpError.js";
@@ -30,6 +31,7 @@ export async function routeApiRequest({ request, url, store, config }) {
   if (segments[2] === "members" && segments[3] && request.method === "DELETE") return revokeMember({ ...context, store }, segments[3]);
   if (segments[2] === "invitations" && !segments[3] && request.method === "POST") return inviteMember({ ...context, request, maxBodyBytes: config.maxBodyBytes, store });
   if (segments[2] === "invitations" && segments[3] && request.method === "PATCH") return updateInvitation({ ...context, request, maxBodyBytes: config.maxBodyBytes, store }, segments[3]);
+  if (segments[2] === "audit-log" && !segments[3] && request.method === "GET") return getAuditLog(context);
   if (segments[2] === "data" && !segments[3] && request.method === "GET") return { status: 200, body: getWorkspaceData(context) };
   if (segments[2] === "data" && !segments[3] && request.method === "PATCH") return updateWorkspaceData({ ...context, request, maxBodyBytes: config.maxBodyBytes, store });
   if (segments[2] === "summary" && request.method === "GET") return { status: 200, body: getSummary(context) };

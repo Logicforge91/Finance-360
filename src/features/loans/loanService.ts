@@ -20,6 +20,38 @@ export function loanMetrics(loan: Loan) {
   return { paidPrincipal, paidInterest, totalPaid, outstandingPrincipal, progress, estimatedPrincipal, estimatedInterest, isClosed: loan.status === "closed" || outstandingPrincipal <= 0 };
 }
 
+export function simulateDebtPayoff(loans: Loan[], extraMonthlyPayment = 0, strategy: "avalanche" | "snowball" = "avalanche") {
+  const balances = loans.filter((loan) => loan.status === "active").map((loan) => {
+    const metrics = loanMetrics(loan);
+    return { balance: metrics.outstandingPrincipal, rate: loan.interestRate, emi: loan.emi };
+  }).filter((loan) => loan.balance > 0);
+  const extra = Math.max(0, extraMonthlyPayment);
+  let months = 0;
+  let totalInterest = 0;
+
+  while (balances.some((loan) => loan.balance > 0.01) && months < 600) {
+    balances.forEach((loan) => {
+      if (loan.balance <= 0) return;
+      const interest = loan.balance * loan.rate / 100 / 12;
+      loan.balance += interest;
+      totalInterest += interest;
+      loan.balance = Math.max(0, loan.balance - Math.min(loan.emi, loan.balance));
+    });
+
+    let remainingExtra = extra;
+    while (remainingExtra > 0.01) {
+      const target = [...balances].filter((loan) => loan.balance > 0.01).sort((left, right) => strategy === "avalanche" ? right.rate - left.rate || left.balance - right.balance : left.balance - right.balance || right.rate - left.rate)[0];
+      if (!target) break;
+      const applied = Math.min(target.balance, remainingExtra);
+      target.balance -= applied;
+      remainingExtra -= applied;
+    }
+    months += 1;
+  }
+
+  return { months, totalInterest, totalPaid: loans.reduce((total, loan) => total + loanMetrics(loan).outstandingPrincipal, 0) + totalInterest };
+}
+
 export function loanDueState(loan: Loan, today = new Date()) {
   const metrics = loanMetrics(loan);
   if (metrics.isClosed) return { label: "Closed", tone: "closed", overdue: false };

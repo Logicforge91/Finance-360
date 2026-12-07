@@ -1,12 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Icon from "../../components/ui/Icon.tsx";
 import PageIntro from "../../components/layout/PageIntro.tsx";
-import type { FamilyWorkspace, ThemePreference, WorkspaceMember } from "../../types/finance.ts";
+import type { AuditEvent, FamilyWorkspace, ThemePreference, WorkspaceMember } from "../../types/finance.ts";
 import { cn } from "../../utils/classNames.ts";
 
 type SettingsWorkspaceProps = {
   settings: FamilyWorkspace["settings"];
   members: WorkspaceMember[];
+  auditLog: AuditEvent[];
   themePreference: ThemePreference;
   onThemePreferenceChange: (preference: ThemePreference) => void;
   onSaveSettings: (settings: FamilyWorkspace["settings"]) => void;
@@ -20,7 +21,7 @@ const themeOptions: Array<{ value: ThemePreference; label: string; description: 
   { value: "dark", label: "Dark", description: "Easy on the eyes", icon: "moon" },
 ];
 
-export default function SettingsWorkspace({ settings, members, themePreference, onThemePreferenceChange, onSaveSettings, onNavigate, announce }: SettingsWorkspaceProps) {
+export default function SettingsWorkspace({ settings, members, auditLog, themePreference, onThemePreferenceChange, onSaveSettings, onNavigate, announce }: SettingsWorkspaceProps) {
   const [draft, setDraft] = useState(settings);
   const [error, setError] = useState("");
   const canManage = true;
@@ -72,6 +73,16 @@ export default function SettingsWorkspace({ settings, members, themePreference, 
           {canManage && <div className="modal-actions"><span className="settings-form-hint"><Icon name="check" size={13} /> Changes apply to new records</span><button className="primary-button" type="submit">Save workspace defaults</button></div>}
         </form>
       </section>
+
+      <section className="card settings-audit-card">
+        <div className="settings-section-heading"><div><span className="eyebrow">Security history</span><h2>Workspace activity</h2><p>Recent changes are recorded by the service for accountability.</p></div><span className="settings-section-icon indigo"><Icon name="shield" size={18} /></span></div>
+        {auditLog.length ? <div className="settings-audit-list">{auditLog.slice(0, 8).map((event) => <div className="settings-audit-row" key={event.id}><span className="settings-audit-icon"><Icon name={event.action === "removed" ? "trash" : event.action === "created" ? "plus" : "edit"} size={14} /></span><div><strong>{event.summary}</strong><small>{event.actorName} · {formatAuditTime(event.timestamp)}</small></div><span>{event.resourceId ? "Record change" : "Workspace change"}</span></div>)}</div> : <div className="empty-state settings-audit-empty"><Icon name="shield" size={20} /><strong>No recorded changes yet</strong><span>New workspace changes will appear here.</span></div>}
+      </section>
     </div>
   </>;
+}
+
+function formatAuditTime(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
