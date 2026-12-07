@@ -20,7 +20,8 @@ src/
 │   ├── errors/                    # transport-safe application errors
 │   └── http/                      # body parsing, CORS, responses
 ├── infrastructure/
-│   └── persistence/               # memory and local JSON repository implementations
+│   └── persistence/               # memory, local JSON, and MySQL adapters
+├── migrations/                    # database schema bootstrap SQL
 └── data/                          # empty-state helpers and test fixtures
 ```
 
@@ -35,6 +36,20 @@ npm run api:start
 ```
 
 The service listens on `http://localhost:4010` by default. Set `PORT` to use another port.
+
+### Database connection
+
+Set `DATABASE_URL` to use MySQL:
+
+```bash
+DATABASE_URL=mysql://finance360:finance360@localhost:3306/finance360
+DATABASE_POOL_MAX=10
+npm run api:start
+```
+
+At startup the service creates `finance360_snapshots` if it does not exist, loads the workspace snapshot, and persists every mutating API request through the MySQL pool. The schema is also available at `migrations/001_finance360_snapshots.sql`.
+
+If `DATABASE_URL` is not set, the service uses the local JSON adapter and writes to `services/finance-api/data/finance360.json`. This fallback is intended for local development and tests, not multi-instance production deployments.
 
 ## Development identity
 
@@ -68,4 +83,4 @@ This is only a development adapter. Production must derive the member identity f
 
 Transactions use decimal `amount` values at the HTTP boundary and are stored/calculated as integer paise internally. Transfers create two linked ledger entries and are excluded from income and expense totals.
 
-The test suite uses an explicit fixture with `MemoryStore` so each run is isolated. The normal server entry point uses an empty `JsonFileStore`, which writes registered users and local development mutations to `services/finance-api/data/finance360.json` (ignored by git). Set `FINANCE_DATA_FILE` to choose another local file. Production should replace this adapter with a database repository, add email verification/MFA, migrations, audit logs, rate limits, and secure attachment storage.
+The test suite uses an explicit fixture with `MemoryStore` so each run is isolated. The normal server entry point uses MySQL when `DATABASE_URL` is configured, otherwise an empty `JsonFileStore`. Production still needs email verification/MFA, audit logs, rate limits, normalized domain migrations, and secure attachment storage before handling sensitive financial data at scale.

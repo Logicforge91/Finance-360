@@ -2,9 +2,15 @@ import { createEmptyData } from "../../data/empty.js";
 
 export class MemoryStore {
   constructor(seed = createEmptyData()) {
+    this.loadSnapshot(seed);
+  }
+
+  loadSnapshot(seed = createEmptyData()) {
     const snapshot = { ...createEmptyData(), ...seed };
-    this.users = new Map(snapshot.users.map((user) => [user.id, structuredClone(user)]));
-    this.workspaces = new Map(snapshot.workspaces.map((workspace) => [workspace.id, structuredClone(workspace)]));
+    this.users = new Map((snapshot.users || []).map((user) => [user.id, structuredClone(user)]));
+    this.workspaces = new Map(
+      (snapshot.workspaces || []).map((workspace) => [workspace.id, structuredClone(workspace)]),
+    );
   }
 
   getWorkspace(id) {
