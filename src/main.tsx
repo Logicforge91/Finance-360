@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { ConfirmationProvider } from "./components/common/ConfirmationProvider.tsx";
 import "./styles/app.css";
 const rootElement = document.getElementById("root");
 
@@ -10,6 +11,8 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    <ConfirmationProvider>
+      <App />
+    </ConfirmationProvider>
   </StrictMode>
 );

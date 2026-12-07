@@ -15,6 +15,7 @@ import { canViewRecord } from "../../services/accessControl.ts";
 import { createAccount, createTransaction, deleteTransaction as deleteTransactionApi, loadWorkspace, reconcileAccount as reconcileAccountApi, updateAccount, updateTransaction, updateWorkspaceSettings } from "../../services/api/financeApi.ts";
 import { setApiSession } from "../../services/api/client.ts";
 import { useSingleUserSession } from "../session/useSingleUserSession.ts";
+import { useConfirm } from "../../components/common/ConfirmationProvider.tsx";
 
 const emptyFamilyWorkspace: FamilyWorkspaceModel = {
   id: "",
@@ -27,6 +28,7 @@ export type FinanceWorkspaceState = ReturnType<typeof useFinanceWorkspace>;
 
 export function useFinanceWorkspace() {
   const { authenticated, signIn, signOut, session, role } = useSingleUserSession();
+  const confirmAction = useConfirm();
   const [activeNav, setActiveNav] = useState("Dashboard");
   const [selectedMonth, setSelectedMonth] = useState(currentDashboardMonth);
   const [period, setPeriod] = useState("This month");
@@ -143,7 +145,9 @@ export function useFinanceWorkspace() {
   };
 
   const deleteTransaction = async (transaction: Transaction) => {
-    if (!transaction.id || !window.confirm("Delete this transaction? This cannot be undone.")) return;
+    if (!transaction.id) return;
+    const confirmed = await confirmAction({ title: "Delete transaction?", description: "This transaction and its linked transfer entry will be removed from the register. This cannot be undone.", confirmLabel: "Delete transaction", danger: true });
+    if (!confirmed) return;
     try {
       await deleteTransactionApi(session!, transaction.id);
       await hydrateWorkspace(true);
@@ -167,7 +171,10 @@ export function useFinanceWorkspace() {
   };
 
   const archiveAccount = async (account: Account) => {
-    if (!account.archived && !window.confirm("Archive this account? Its linked transaction history will stay available.")) return;
+    if (!account.archived) {
+      const confirmed = await confirmAction({ title: "Archive account?", description: "The account will leave active views, but its linked transaction history and reconciliation records will stay available.", confirmLabel: "Archive account", danger: true });
+      if (!confirmed) return;
+    }
     try {
       await updateAccount(session!, account.id, { archived: !account.archived });
       await hydrateWorkspace(true);
@@ -188,7 +195,14 @@ export function useFinanceWorkspace() {
   const saveBudget = (draft: BudgetDraft, existingId?: string) => { setBudgets((current) => upsertBudget(current, draft, existingId)); announce(existingId ? "Budget updated for this session" : "Budget created for this session"); };
   const saveGoal = (draft: GoalDraft, existingId?: string) => { setGoals((current) => upsertGoal(current, draft, existingId)); announce(existingId ? "Savings goal updated for this session" : "Savings goal created for this session"); };
   const addGoalContribution = (goalId: string, contribution: Omit<GoalContribution, "id">) => setGoals((current) => appendGoalContribution(current, goalId, contribution));
-  const archiveGoal = (goal: Goal) => { if (!goal.archived && !window.confirm("Archive this completed goal? Its contribution history will stay available.")) return; setGoals((current) => toggleGoalArchived(current, goal.id)); announce(goal.archived ? "Goal restored" : "Completed goal archived"); };
+  const archiveGoal = async (goal: Goal) => {
+    if (!goal.archived) {
+      const confirmed = await confirmAction({ title: "Archive savings goal?", description: "The completed goal will be hidden from active planning views, while its contribution history remains available.", confirmLabel: "Archive goal", danger: true });
+      if (!confirmed) return;
+    }
+    setGoals((current) => toggleGoalArchived(current, goal.id));
+    announce(goal.archived ? "Goal restored" : "Completed goal archived");
+  };
   const saveLoan = (draft: LoanDraft, existingId?: string) => { setLoans((current) => upsertLoan(current, draft, existingId)); announce(existingId ? "Loan details updated for this session" : "Loan added for this session"); };
   const saveLoanPayment = (loanId: string, draft: LoanPaymentDraft) => setLoans((current) => recordLoanPayment(current, loanId, draft));
   const correctPayment = (loanId: string, paymentId: string, draft: LoanPaymentDraft) => setLoans((current) => correctLoanPayment(current, loanId, paymentId, draft));

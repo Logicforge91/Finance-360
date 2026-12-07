@@ -5,6 +5,7 @@ import PageIntro from "../../components/layout/PageIntro.tsx";
 import type { Category, CategoryDraft, CategoryType, Transaction } from "../../types/finance.ts";
 import { getCategoryLinkedTransactionCount, getDescendantCategoryIds, validateCategoryDraft } from "./categoryService.ts";
 import { cn } from "../../utils/classNames.ts";
+import { useConfirm } from "../../components/common/ConfirmationProvider.tsx";
 
 type CategoriesWorkspaceProps = {
   categories: Category[];
@@ -21,6 +22,7 @@ const iconOptions = ["home", "food", "transport", "receipt", "play", "briefcase"
 const colorOptions = ["#0F766E", "#6366F1", "#16A34A", "#DC2626", "#F59E0B", "#2563EB", "#8B5CF6", "#EC4899", "#64748B"];
 
 export default function CategoriesWorkspace({ categories, transactions, onSaveCategory, onArchiveCategory, announce, canMutate }: CategoriesWorkspaceProps) {
+  const confirmAction = useConfirm();
   const [type, setType] = useState<CategoryTypeFilter>("expense");
   const [query, setQuery] = useState("");
   const [showArchived, setShowArchived] = useState(false);
@@ -47,9 +49,12 @@ export default function CategoriesWorkspace({ categories, transactions, onSaveCa
   const openCreate = () => { setEditingCategory(null); setShowForm(true); };
   const openEdit = (category: Category) => { setEditingCategory(category); setShowForm(true); };
   const closeForm = () => { setShowForm(false); setEditingCategory(null); };
-  const archiveCategory = (category: Category) => {
+  const archiveCategory = async (category: Category) => {
     const linkedCount = getCategoryLinkedTransactionCount(category, transactions);
-    if (!category.archived && !window.confirm(`Archive ${category.name}? ${linkedCount} linked transaction${linkedCount === 1 ? "" : "s"} will remain in history, but this category will not be available for new records.`)) return;
+    if (!category.archived) {
+      const confirmed = await confirmAction({ title: `Archive ${category.name}?`, description: `${linkedCount} linked transaction${linkedCount === 1 ? "" : "s"} will remain in history, but this category will not be available for new records.`, confirmLabel: "Archive category", danger: true });
+      if (!confirmed) return;
+    }
     onArchiveCategory(category);
     announce(category.archived ? `${category.name} restored` : `${category.name} archived; linked history preserved`);
   };
