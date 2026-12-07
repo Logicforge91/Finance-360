@@ -4,7 +4,6 @@ import type { ThemePreference } from "../../types/finance.ts";
 
 type HeaderProps = {
   activeNav: string;
-  theme: "light" | "dark";
   themePreference: ThemePreference;
   notificationCount: number;
   canMutate: boolean;
@@ -20,7 +19,6 @@ type HeaderProps = {
 
 export default function Header({
   activeNav,
-  theme,
   themePreference,
   notificationCount,
   canMutate,
