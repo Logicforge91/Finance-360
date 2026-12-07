@@ -9,7 +9,7 @@ async function bootstrap() {
   const server = createApiServer({ store });
 
   server.listen(port, "0.0.0.0", () => {
-    const storage = serviceConfig.databaseUrl ? "MySQL" : "local JSON";
+    const storage = serviceConfig.storageProvider === "mysql" ? "MySQL" : "local JSON";
     console.log(`Finance 360 API listening on http://localhost:${port} (${storage} storage)`);
   });
 

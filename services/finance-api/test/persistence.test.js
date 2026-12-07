@@ -59,6 +59,13 @@ test("store factory uses the local adapter when no database URL is configured", 
   }
 });
 
+test("store factory does not silently fall back when MySQL is explicitly selected", async () => {
+  await assert.rejects(
+    () => createStore({ storageProvider: "mysql", databaseUrl: "" }),
+    /DATABASE_URL is not configured/,
+  );
+});
+
 test("MySQL store initializes and persists through its connection pool", async () => {
   const queries = [];
   let closed = false;

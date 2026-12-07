@@ -42,14 +42,21 @@ The service listens on `http://localhost:4010` by default. Set `PORT` to use ano
 Set `DATABASE_URL` to use MySQL:
 
 ```bash
+cp services/finance-api/.env.example services/finance-api/.env
+
+# Create the database once, using a MySQL account with permission to create databases.
+mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS finance360 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+# Edit services/finance-api/.env with the real MySQL username and password.
+FINANCE_STORAGE=mysql
 DATABASE_URL=mysql://finance360:finance360@localhost:3306/finance360
 DATABASE_POOL_MAX=10
 npm run api:start
 ```
 
-At startup the service creates `finance360_snapshots` if it does not exist, loads the workspace snapshot, and persists every mutating API request through the MySQL pool. The schema is also available at `migrations/001_finance360_snapshots.sql`.
+The backend loads `services/finance-api/.env` automatically. At startup it connects to MySQL, creates `finance360_snapshots` if it does not exist, loads the workspace snapshot, and persists every mutating API request through the MySQL pool. The schema is also available at `migrations/001_finance360_snapshots.sql`.
 
-If `DATABASE_URL` is not set, the service uses the local JSON adapter and writes to `services/finance-api/data/finance360.json`. This fallback is intended for local development and tests, not multi-instance production deployments.
+When `FINANCE_STORAGE=mysql`, startup fails clearly if `DATABASE_URL` is missing or MySQL is unavailable; records will not silently fall back to JSON. Tests can explicitly use the local JSON adapter when needed.
 
 ## Development identity
 
