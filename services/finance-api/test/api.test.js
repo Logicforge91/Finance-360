@@ -166,3 +166,67 @@ test("registration and login create dynamic workspaces without seed records", as
   assert.equal(loggedIn.status, 200);
   assert.equal(loggedIn.body.data.memberId, registered.body.data.memberId);
 });
+
+test("workspace module data persists and follows record visibility", async () => {
+  const saved = await request("/api/v1/workspaces/family-morgan/data", {
+    userId: "member-alex",
+    method: "PATCH",
+    body: {
+      data: {
+        goals: [{ id: "goal-persistence", name: "Family reserve", target: 100000, visibility: "shared" }],
+        categories: [{ id: "category-persistence", name: "Family planning", scope: "Family" }],
+        readNotificationIds: ["notification-1"],
+      },
+    },
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.data.goals[0].ownerId, "member-alex");
+  assert.deepEqual(saved.body.data.readNotificationIds, ["notification-1"]);
+
+  const visibleToFamily = await request("/api/v1/workspaces/family-morgan/data", { userId: "member-taylor" });
+  assert.equal(visibleToFamily.status, 200);
+  assert.equal(visibleToFamily.body.data.goals.some((goal) => goal.id === "goal-persistence"), true);
+});
+
+test("admins can manage invitations and member access server-side", async () => {
+  const invited = await request("/api/v1/workspaces/family-morgan/invitations", {
+    userId: "member-alex",
+    method: "POST",
+    body: { email: `invite-${Date.now()}@example.com`, role: "Viewer" },
+  });
+  assert.equal(invited.status, 201);
+  const invitationId = invited.body.data.id;
+  const listed = await request("/api/v1/workspaces/family-morgan/members", { userId: "member-alex" });
+  assert.equal(listed.body.invitations.some((invitation) => invitation.id === invitationId), true);
+
+  const updated = await request("/api/v1/workspaces/family-morgan/members/member-jamie", {
+    userId: "member-alex",
+    method: "PATCH",
+    body: { role: "Viewer" },
+  });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.body.data.role, "Viewer");
+
+  const revoked = await request(`/api/v1/workspaces/family-morgan/invitations/${invitationId}`, {
+    userId: "member-alex",
+    method: "PATCH",
+    body: { action: "revoke" },
+  });
+  assert.equal(revoked.status, 200);
+  assert.equal(revoked.body.data.status, "revoked");
+
+  const denied = await request("/api/v1/workspaces/family-morgan/invitations", {
+    userId: "member-jamie",
+    method: "POST",
+    body: { email: "blocked@example.com", role: "Member" },
+  });
+  assert.equal(denied.status, 403);
+});
+
+test("audit log records successful workspace mutations without private payloads", async () => {
+  const result = await request("/api/v1/workspaces/family-morgan/audit-log", { userId: "member-alex" });
+  assert.equal(result.status, 200);
+  assert.equal(Array.isArray(result.body.data), true);
+  assert.equal(result.body.data.some((event) => event.action === "created" && event.resourceType === "transactions"), true);
+  assert.equal(result.body.data.every((event) => !("body" in event) && !("password" in event)), true);
+});

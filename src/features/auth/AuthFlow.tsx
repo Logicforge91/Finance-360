@@ -27,6 +27,8 @@ const initialForm = {
   accountType: "Bank account",
 };
 
+const onboardingSessionKey = "finance360-onboarding-session";
+
 function AuthFlow({ onAuthenticated }: AuthFlowProps) {
   const [stage, setStage] = useState<AuthStage>("signin");
   const [form, setForm] = useState(initialForm);
@@ -43,6 +45,16 @@ function AuthFlow({ onAuthenticated }: AuthFlowProps) {
     try {
       const savedDraft = sessionStorage.getItem("finance360-onboarding-draft");
       if (savedDraft) setForm((current) => ({ ...current, ...JSON.parse(savedDraft) }));
+      const savedSession = sessionStorage.getItem(onboardingSessionKey);
+      if (savedSession) {
+        const session = JSON.parse(savedSession) as ApiSession;
+        if (session.userId && session.memberId && session.workspaceId) {
+          setApiSession(session);
+          setPendingSession(session);
+          setStage("onboarding");
+          setNotice("Resume your workspace setup where you left off.");
+        }
+      }
     } catch {
       // A draft is an enhancement; an unavailable session store should not block entry.
     }
@@ -103,6 +115,7 @@ function AuthFlow({ onAuthenticated }: AuthFlowProps) {
         const nextSession = await registerUser({ name: form.name.trim(), email: form.email.trim(), password: form.password, familyName: form.familyName.trim(), currency: form.currency });
         setApiSession(nextSession);
         setPendingSession(nextSession);
+        sessionStorage.setItem(onboardingSessionKey, JSON.stringify(nextSession));
         setNotice("Account created. Let's set up your family workspace.");
         setOnboardingStep("family");
         setStage("onboarding");
@@ -181,6 +194,7 @@ function AuthFlow({ onAuthenticated }: AuthFlowProps) {
         await updateWorkspaceSettings(pendingSession, { currency: form.currency, name: form.familyName.trim() });
         await createAccount(pendingSession, { name: form.accountName.trim(), type: accountTypeToApi(form.accountType), openingBalance: "0", openingDate: new Date().toISOString().slice(0, 10), currency: form.currency, visibility: "shared" });
         sessionStorage.removeItem("finance360-onboarding-draft");
+        sessionStorage.removeItem(onboardingSessionKey);
         onAuthenticated(pendingSession);
       } catch (requestError) {
         setError(requestError instanceof Error ? requestError.message : "We couldn't finish workspace setup.");
@@ -197,6 +211,7 @@ function AuthFlow({ onAuthenticated }: AuthFlowProps) {
     }
     try {
       sessionStorage.removeItem("finance360-onboarding-draft");
+      sessionStorage.removeItem(onboardingSessionKey);
     } catch { /* no-op */ }
     onAuthenticated(pendingSession);
   };

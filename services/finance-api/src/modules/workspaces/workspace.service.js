@@ -17,7 +17,7 @@ export function getWorkspaceIdentity({ workspace, member }) {
 
 export function listWorkspaceMembers({ workspace, member }) {
   if (!member.access.viewSharedRecords) throw HttpError.forbidden("You cannot view workspace members");
-  return { data: workspace.members.map(presentMember) };
+  return { data: workspace.members.map(presentMember), invitations: (workspace.invitations || []).map((invitation) => presentInvitation({ ...invitation, status: invitation.status === "pending" && invitation.expiresAt < todayKey() ? "expired" : invitation.status })) };
 }
 
 export function updateWorkspaceSettings({ workspace, member, store }, value) {
@@ -26,8 +26,23 @@ export function updateWorkspaceSettings({ workspace, member, store }, value) {
   const currency = value.currency === undefined ? workspace.currency : String(value.currency || "").trim().toUpperCase();
   if (!name) throw HttpError.unprocessable("Workspace name cannot be empty");
   if (!/^[A-Z]{3}$/.test(currency)) throw HttpError.unprocessable("Currency must be a three-letter code");
+  const dateFormat = value.dateFormat === undefined ? workspace.dateFormat || "DD/MM/YYYY" : String(value.dateFormat);
+  if (!["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"].includes(dateFormat)) throw HttpError.unprocessable("Date format is invalid");
+  const defaultVisibility = value.defaultVisibility === undefined ? workspace.defaultVisibility || "private" : String(value.defaultVisibility);
+  if (!["private", "shared"].includes(defaultVisibility)) throw HttpError.unprocessable("Default visibility is invalid");
+  const ownerId = value.ownerId === undefined ? workspace.ownerId || member.id : String(value.ownerId);
+  const nextOwner = workspace.members.find((candidate) => candidate.id === ownerId && candidate.status === "active");
+  if (!nextOwner) throw HttpError.unprocessable("Workspace owner must be an active member");
   workspace.name = name;
   workspace.currency = currency;
+  workspace.dateFormat = dateFormat;
+  workspace.defaultVisibility = defaultVisibility;
+  workspace.ownerId = nextOwner.id;
+  workspace.members = workspace.members.map((candidate) => candidate.id === nextOwner.id
+    ? { ...candidate, isOwner: true, role: "Admin", access: { viewSharedRecords: true, manageSharedRecords: true, viewReports: true, manageOwnRecords: true } }
+    : candidate.isOwner
+      ? { ...candidate, isOwner: false }
+      : candidate);
   if (store) store.touch?.(workspace);
   return { data: presentWorkspace(workspace) };
 }
@@ -81,5 +96,13 @@ export function presentMember(member) {
 }
 
 function presentWorkspace(workspace) {
-  return { id: workspace.id, name: workspace.name, currency: workspace.currency, memberCount: workspace.members.length };
+  return { id: workspace.id, name: workspace.name, currency: workspace.currency, memberCount: workspace.members.length, ownerId: workspace.ownerId, dateFormat: workspace.dateFormat || "DD/MM/YYYY", defaultVisibility: workspace.defaultVisibility || "private" };
+}
+
+function presentInvitation(invitation) {
+  return { ...invitation, access: { ...invitation.access } };
+}
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
 }

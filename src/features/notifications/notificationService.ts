@@ -15,6 +15,11 @@ type NotificationGenerationInput = {
 };
 
 const defaultPreference: NotificationPreference = { type: "system", inApp: true, email: false, push: false, threshold: 0, reminderDays: 0 };
+const notificationTypes: NotificationType[] = ["bill_due", "budget_threshold", "loan_due", "goal_milestone", "family_access", "system"];
+
+export function createDefaultNotificationPreferences(preferences: NotificationPreference[] = []) {
+  return notificationTypes.map((type) => preferences.find((preference) => preference.type === type) || { ...defaultPreference, type });
+}
 
 export function generateNotifications({ bills, budgets, loans, goals, transactions, members, invitations, preferences, now = new Date() }: NotificationGenerationInput) {
   const today = todayKey(now);

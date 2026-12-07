@@ -8,6 +8,16 @@ async function bootstrap() {
   const store = await createStore(serviceConfig);
   const server = createApiServer({ store });
 
+  server.once("error", (error) => {
+    if (error?.code === "EADDRINUSE") {
+      console.error(`Finance 360 API could not start: port ${port} is already in use. Stop the existing API process or choose another PORT.`);
+      process.exitCode = 1;
+      return;
+    }
+    console.error("Finance 360 API server error.", error);
+    process.exitCode = 1;
+  });
+
   server.listen(port, "0.0.0.0", () => {
     const storage = serviceConfig.storageProvider === "mysql" ? "MySQL" : "local JSON";
     console.log(`Finance 360 API listening on http://localhost:${port} (${storage} storage)`);

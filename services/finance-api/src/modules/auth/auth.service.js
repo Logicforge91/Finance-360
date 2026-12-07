@@ -35,8 +35,14 @@ export async function register({ request, store, maxBodyBytes }) {
     name: familyName,
     currency,
     members: [member],
+    invitations: [],
+    ownerId: memberId,
+    dateFormat: "DD/MM/YYYY",
+    defaultVisibility: "private",
     accounts: [],
     transactions: [],
+    data: {},
+    auditLog: [],
   };
   store.addUser({ id: userId, name, email, passwordSalt, passwordHash, memberId, workspaceId });
   store.addWorkspace(workspace);
