@@ -30,11 +30,18 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}) {
   headers.set("Content-Type", "application/json");
   if (activeSession?.memberId) headers.set("X-User-Id", activeSession.memberId);
 
+  const controller = init.signal ? undefined : new AbortController();
+  const timeout = controller ? globalThis.setTimeout(() => controller.abort(), 12_000) : undefined;
   let response: Response;
   try {
-    response = await fetch(`${apiBaseUrl}${path}`, { ...init, headers });
-  } catch {
+    response = await fetch(`${apiBaseUrl}${path}`, { ...init, headers, signal: init.signal || controller?.signal });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new ApiError("The request timed out. Check the service and try again.", 0, "timeout");
+    }
     throw new ApiError("The finance service is unavailable. Check your connection and try again.", 0, "network_error");
+  } finally {
+    if (timeout) globalThis.clearTimeout(timeout);
   }
 
   const payload = await response.json().catch(() => ({}));

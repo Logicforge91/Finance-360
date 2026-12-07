@@ -87,7 +87,15 @@ This is only a development adapter. Production must derive the member identity f
 - `PATCH /api/v1/workspaces/:workspaceId/accounts/:accountId`
 - `POST /api/v1/workspaces/:workspaceId/accounts/:accountId/reconcile`
 - `PATCH /api/v1/workspaces/:workspaceId/settings`
+- `GET /api/v1/workspaces/:workspaceId/data`
+- `PATCH /api/v1/workspaces/:workspaceId/data`
+- `POST /api/v1/workspaces/:workspaceId/invitations`
+- `PATCH /api/v1/workspaces/:workspaceId/invitations/:invitationId`
+- `PATCH /api/v1/workspaces/:workspaceId/members/:memberId`
+- `DELETE /api/v1/workspaces/:workspaceId/members/:memberId`
 
 Transactions use decimal `amount` values at the HTTP boundary and are stored/calculated as integer paise internally. Transfers create two linked ledger entries and are excluded from income and expense totals.
+
+The workspace data endpoints persist the feature modules currently modeled in the client (budgets, goals, loans, investments, bills, splits, categories, and notification preferences) inside the same durable workspace snapshot. Access is checked before data is returned or changed, and member invitations/permission changes are handled by the service rather than only by the browser.
 
 The test suite uses an explicit fixture with `MemoryStore` so each run is isolated. The normal server entry point uses MySQL when `DATABASE_URL` is configured, otherwise an empty `JsonFileStore`. Production still needs email verification/MFA, audit logs, rate limits, normalized domain migrations, and secure attachment storage before handling sensitive financial data at scale.

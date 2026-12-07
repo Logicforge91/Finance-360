@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "../ui/Icon.tsx";
 import type { ThemePreference } from "../../types/finance.ts";
+import { useConfirm } from "../common/ConfirmationProvider.tsx";
 
 type HeaderProps = {
   activeNav: string;
@@ -31,7 +32,11 @@ export default function Header({
   onLogout,
   announce,
 }: HeaderProps) {
+  const confirmAction = useConfirm();
   const [profileOpen, setProfileOpen] = useState(false);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const workspaceMenuRef = useRef<HTMLDivElement>(null);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
   const themeIcon = themePreference === "dark" ? "moon" : themePreference === "system" ? "settings" : "sun";
   const initials = currentUserName
     .split(/\s+/)
@@ -41,10 +46,35 @@ export default function Header({
     .join("")
     .toUpperCase() || "FM";
 
+  useEffect(() => {
+    if (!profileOpen && !workspaceOpen) return undefined;
+
+    const closeMenus = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (workspaceOpen && workspaceMenuRef.current && !workspaceMenuRef.current.contains(target)) setWorkspaceOpen(false);
+      if (profileOpen && profileMenuRef.current && !profileMenuRef.current.contains(target)) setProfileOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setWorkspaceOpen(false);
+      setProfileOpen(false);
+    };
+
+    document.addEventListener("pointerdown", closeMenus);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeMenus);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [profileOpen, workspaceOpen]);
+
   const handleLogout = () => {
     setProfileOpen(false);
-    announce("You have been signed out");
-    onLogout();
+    void confirmAction({ title: "Log out of Finance 360?", description: "Your workspace will stay safely stored. You can sign back in whenever you are ready.", confirmLabel: "Log out" }).then((confirmed) => {
+      if (!confirmed) return;
+      announce("You have been signed out");
+      onLogout();
+    });
   };
 
   return (
@@ -53,14 +83,41 @@ export default function Header({
         <Icon name="menu" size={21} />
       </button>
 
-      <button className="workspace-switcher" onClick={() => announce("Workspace switcher opened")}>
-        <span className="workspace-avatar">FM</span>
-        <span>
-          <strong>{workspaceName}</strong>
-          <small>Family workspace</small>
-        </span>
-        <Icon name="chevron" size={14} />
-      </button>
+      <div className="workspace-menu-wrap" ref={workspaceMenuRef}>
+        <button
+          className="workspace-switcher"
+          aria-expanded={workspaceOpen}
+          aria-haspopup="menu"
+          onClick={() => { setWorkspaceOpen((open) => !open); setProfileOpen(false); }}
+        >
+          <span className="workspace-avatar">FM</span>
+          <span>
+            <strong>{workspaceName}</strong>
+            <small>Family workspace</small>
+          </span>
+          <Icon name="chevron" size={14} />
+        </button>
+
+        {workspaceOpen && (
+          <div className="workspace-menu" role="menu" aria-label="Workspace menu">
+            <div className="workspace-menu-heading">
+              <small>Current workspace</small>
+              <strong>{workspaceName}</strong>
+              <span>Single-user owner account</span>
+            </div>
+            <div className="workspace-current">
+              <span className="workspace-current-icon"><Icon name="shield" size={16} /></span>
+              <span><strong>Private by default</strong><small>Your financial records stay in this workspace.</small></span>
+              <Icon name="check" size={15} />
+            </div>
+            <button className="workspace-menu-item" role="menuitem" onClick={() => { setWorkspaceOpen(false); onNavigate("Settings"); }}>
+              <Icon name="settings" size={16} />
+              <span>Workspace settings</span>
+              <Icon name="chevronRight" size={15} />
+            </button>
+          </div>
+        )}
+      </div>
 
       <div className="breadcrumb">
         <span>Family workspace</span>
@@ -113,12 +170,12 @@ export default function Header({
 
         <div className="topbar-divider" />
 
-        <div className="profile-menu-wrap">
+        <div className="profile-menu-wrap" ref={profileMenuRef}>
           <button
             className="topbar-profile"
             aria-expanded={profileOpen}
             aria-haspopup="menu"
-            onClick={() => setProfileOpen((open) => !open)}
+            onClick={() => { setProfileOpen((open) => !open); setWorkspaceOpen(false); }}
           >
             <div className="avatar">{initials}</div>
             <span className="profile-label">

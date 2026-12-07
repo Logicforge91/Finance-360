@@ -19,6 +19,11 @@ export default function App() {
 
   if (!state.authenticated) return <AuthFlow onAuthenticated={state.signIn} />;
 
+  const needsSignIn = state.workspaceErrorKind === "expired";
+  const workspaceErrorDescription = state.workspaceErrorCode === "not_found"
+    ? "The finance service returned an unknown route. Restart the API service, then try loading the workspace again."
+    : state.workspaceError;
+
   return <>
     <AppLayout
       activeNav={state.activeNav}
@@ -35,13 +40,13 @@ export default function App() {
       onToggleMobileNav={state.setMobileNavOpen}
       onQuickAdd={() => state.setShowModal(true)}
       onLogout={state.signOut}
-      canMutate
+      canMutate={state.canMutate}
       notificationCount={state.visibleNotifications.filter((notification) => !notification.read).length}
       announce={state.announce}
     >
       <AppErrorBoundary>
         {state.workspaceStatus === "loading" && <WorkspaceLoading />}
-        {state.workspaceStatus === "error" && <StatePanel kind="error" title="Workspace unavailable" description={state.workspaceError} actionLabel="Retry" onAction={state.reloadWorkspace} />}
+        {state.workspaceStatus === "error" && <StatePanel kind={state.workspaceErrorKind} title={needsSignIn ? "Sign-in required" : "Workspace unavailable"} description={workspaceErrorDescription} actionLabel={needsSignIn ? "Sign in again" : "Retry"} onAction={needsSignIn ? state.signOut : state.reloadWorkspace} />}
         {state.workspaceStatus === "ready" && <Suspense fallback={<WorkspaceLoading />}><WorkspaceRouter state={state} /></Suspense>}
       </AppErrorBoundary>
     </AppLayout>
