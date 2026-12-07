@@ -46,7 +46,7 @@ const todayKey = () => {
 };
 
 const initialFilters = (): ReportFilters => ({
-  startDate: "2024-01-01",
+  startDate: `${new Date().getFullYear()}-01-01`,
   endDate: todayKey(),
   account: "All accounts",
   category: "All categories",

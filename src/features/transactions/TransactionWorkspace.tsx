@@ -89,18 +89,26 @@ function ImportPreview({ transactions, onClose, onImport }: any) {
     const reader = new FileReader();
     reader.onload = () => {
       const lines = String(reader.result || "").split(/\r?\n/).filter(Boolean);
-      const headers = (lines.shift() || "").split(",").map((header) => header.trim().toLowerCase());
+      const headers = parseCsvLine(lines.shift() || "").map((header) => header.trim().toLowerCase());
+      const seen = new Set<string>();
       const parsed = lines.map((line, index) => {
-        const values = line.split(",").map((value) => value.trim());
+        const values = parseCsvLine(line).map((value) => value.trim());
         const get = (key: string) => values[headers.indexOf(key)] || "";
-        const type = (get("type") || "expense") as Transaction["type"];
+        const rawType = (get("type") || "expense").toLowerCase();
+        const validTypes: Transaction["type"][] = ["income", "expense", "refund", "transfer"];
+        const type = (validTypes.includes(rawType as Transaction["type"]) ? rawType : "expense") as Transaction["type"];
         const amount = Number(get("amount").replace(/[^\d.-]/g, ""));
-        const draft = { merchant: get("merchant") || get("description") || "Imported transaction", category: get("category") || (type === "transfer" ? "Transfer" : "Other"), date: get("date") || "Imported", amount, type, account: get("account"), destinationAccount: get("destination") || undefined, description: get("description"), visibility: get("visibility") === "private" ? "private" : "shared", owner: get("owner") || "Alex Morgan", status: "needs_review" };
+        const date = get("date");
+        const draft = { merchant: get("merchant") || get("description") || "Imported transaction", category: get("category") || (type === "transfer" ? "Transfer" : "Other"), date, amount, type, account: get("account"), destinationAccount: get("destination") || undefined, description: get("description"), visibility: get("visibility") === "private" ? "private" : "shared", owner: get("owner") || undefined, status: "needs_review" };
         const errors: string[] = [];
+        if (!date) errors.push("Date is required");
+        if (!validTypes.includes(rawType as Transaction["type"])) errors.push("Type must be income, expense, refund, or transfer");
         if (!draft.account) errors.push("Account is required");
         if (!Number.isFinite(amount) || amount <= 0) errors.push("Amount must be positive");
         if (type === "transfer" && (!draft.destinationAccount || draft.account === draft.destinationAccount)) errors.push("Transfer source and destination must differ");
-        const duplicate = transactions.some((transaction: Transaction) => transaction.merchant === draft.merchant && transaction.date === draft.date && Math.abs(recordAmount(transaction.amount)) === amount);
+        const duplicateKey = `${draft.merchant.toLowerCase()}|${date}|${amount}`;
+        const duplicate = transactions.some((transaction: Transaction) => transaction.merchant.toLowerCase() === draft.merchant.toLowerCase() && transaction.date === draft.date && Math.abs(recordAmount(transaction.amount)) === amount) || seen.has(duplicateKey);
+        seen.add(duplicateKey);
         return { row: index + 2, draft, errors, duplicate };
       });
       setRows(parsed);
@@ -109,6 +117,21 @@ function ImportPreview({ transactions, onClose, onImport }: any) {
   };
   const readyRows = rows.filter((row) => !row.errors.length && !row.duplicate).map((row) => row.draft);
   return <div className="modal-backdrop"><section className="modal import-modal" role="dialog" aria-modal="true" aria-labelledby="import-title"><div className="modal-header"><div><span className="eyebrow">Transaction import</span><h2 id="import-title">Preview CSV rows</h2></div><button className="close-button" onClick={onClose} aria-label="Close import"><Icon name="close" size={19} /></button></div><label className="csv-dropzone"><Icon name="upload" size={20} /><strong>Choose a CSV file</strong><span>Required columns: type, amount, date, account</span><input type="file" accept=".csv,text/csv" onChange={parseFile} /></label>{rows.length > 0 && <div className="import-summary"><strong>{readyRows.length} ready</strong><span>{rows.filter((row) => row.duplicate).length} duplicates for review</span><span>{rows.filter((row) => row.errors.length).length} rows with errors</span></div>}<div className="import-preview-list">{rows.map((row) => <div className="import-preview-row" key={row.row}><span>Row {row.row}</span><strong>{row.draft.merchant}</strong><span>{row.draft.type} · {row.draft.amount || "—"}</span>{row.errors.map((error: string) => <small className="import-error" key={error}>{error}</small>)}{row.duplicate && <small className="import-duplicate">Possible duplicate — review before importing</small>}{!row.errors.length && !row.duplicate && <small className="import-ready">Ready to import</small>}</div>)}</div><div className="modal-actions"><button className="outline-button" onClick={onClose}>Cancel</button><button className="primary-button" disabled={!readyRows.length} onClick={() => onImport(readyRows)}>Import {readyRows.length || "valid"} rows</button></div></section></div>;
+}
+
+function parseCsvLine(line: string) {
+  const values: string[] = [];
+  let value = "";
+  let quoted = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const character = line[index];
+    if (character === '"' && line[index + 1] === '"' && quoted) { value += '"'; index += 1; continue; }
+    if (character === '"') { quoted = !quoted; continue; }
+    if (character === "," && !quoted) { values.push(value); value = ""; continue; }
+    value += character;
+  }
+  values.push(value);
+  return values;
 }
 
 export default TransactionWorkspace;

@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "api:start": "npm --prefix services/finance-api start",
+    "api:dev": "npm --prefix services/finance-api run dev",
+    "api:test": "npm --prefix services/finance-api test"
   },
   "dependencies": {
     "lucide-react": "^1.88.0",

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import Icon from "../../components/ui/Icon.tsx";
 import { cn } from "../../utils/classNames.ts";
+import { todayDateKey } from "../../utils/date.ts";
 import type { Account, Category, Transaction, TransactionType } from "../../types/finance.ts";
 
 type AddTransactionModalProps = {
@@ -19,7 +20,7 @@ const typeOptions: { value: TransactionType; label: string }[] = [
 ];
 
 function editableDate(date?: string) {
-  return date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "2024-11-30";
+  return date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayDateKey();
 }
 
 function AddTransactionModal({ onClose, onAdd, initialTransaction, accounts = [], categories = [] }: AddTransactionModalProps) {

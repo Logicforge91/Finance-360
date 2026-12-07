@@ -208,6 +208,7 @@ export type AccountTransferDraft = {
   amount: number;
   date: string;
   description: string;
+  owner?: string;
 };
 
 export type Budget = {

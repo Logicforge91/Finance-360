@@ -15,7 +15,7 @@ type BudgetWorkspaceProps = {
   canViewPrivate: boolean;
 };
 
-const periodOptions = ["November 2024", "October 2024", "September 2024", "December 2024", "2024"];
+const periodOptions = createPeriodOptions();
 const scopeOptions = ["Family", "Alex Morgan", "Jamie Morgan", "Taylor Morgan"];
 
 function transactionAmount(amount: string) {
@@ -23,10 +23,39 @@ function transactionAmount(amount: string) {
 }
 
 function inPeriod(date: string, period: string) {
-  const normalized = date.toLowerCase();
-  if (period === "2024") return normalized.includes("2024") || normalized.includes("today");
-  const month = period.split(" ")[0].slice(0, 3).toLowerCase();
-  return normalized.includes(month) || normalized.includes(period.slice(-4) + "-" + String(new Date(Date.parse(period + " 1")).getMonth() + 1).padStart(2, "0")) || normalized.includes("today") && month === "nov";
+  const parsed = parseBudgetDate(date);
+  if (!parsed) return false;
+  if (/^\d{4}$/.test(period)) return parsed.startsWith(period + "-");
+  const anchor = new Date(`${period} 1`);
+  if (Number.isNaN(anchor.getTime())) return false;
+  const start = dateKey(new Date(anchor.getFullYear(), anchor.getMonth(), 1));
+  const end = dateKey(new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0));
+  return parsed >= start && parsed <= end;
+}
+
+function createPeriodOptions() {
+  const today = new Date();
+  const periods = [String(today.getFullYear())];
+  for (let offset = -2; offset <= 2; offset += 1) {
+    const date = new Date(today.getFullYear(), today.getMonth() + offset, 1);
+    periods.push(new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(date));
+  }
+  return [...new Set([...periods, "November 2024", "October 2024", "September 2024", "December 2024"])];
+}
+
+function currentBudgetPeriod() {
+  return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date());
+}
+
+function parseBudgetDate(value: string) {
+  if (/^today/i.test(value)) return dateKey(new Date());
+  if (/^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
+  const timestamp = Date.parse(value);
+  return Number.isNaN(timestamp) ? null : dateKey(new Date(timestamp));
+}
+
+function dateKey(value: Date) {
+  return [value.getFullYear(), String(value.getMonth() + 1).padStart(2, "0"), String(value.getDate()).padStart(2, "0")].join("-");
 }
 
 function isAuthorized(transaction: Transaction, canViewPrivate: boolean, scope: string) {
@@ -60,12 +89,13 @@ function allocationStatus(limit: number, spent: number, alertPercentage: number)
 }
 
 function BudgetWorkspace({ budgets, transactions, onSaveBudget, announce, canMutate, canViewPrivate }: BudgetWorkspaceProps) {
-  const [period, setPeriod] = useState("November 2024");
+  const [period, setPeriod] = useState(budgets[0]?.period || currentBudgetPeriod());
   const [selectedBudgetId, setSelectedBudgetId] = useState<string | null>(null);
   const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
   const [showForm, setShowForm] = useState(false);
   const categoryOptions = useMemo(() => Array.from(new Set(["Groceries", "Housing", "Transport", "Entertainment", "Food & dining", "Utilities", "Gifts", ...transactions.map((transaction) => transaction.category)])), [transactions]);
-  const summaries = budgets.map((budget) => ({ budget, summary: summarizeBudget(budget, period, transactions, canViewPrivate) }));
+  const periodBudgets = budgets.filter((budget) => budget.period === period || (period.length === 4 && budget.period.startsWith(period)));
+  const summaries = periodBudgets.map((budget) => ({ budget, summary: summarizeBudget(budget, period, transactions, canViewPrivate) }));
   const overview = summaries.reduce((total, item) => ({ allocated: total.allocated + item.summary.allocated, spent: total.spent + item.summary.spent, remaining: total.remaining + item.summary.remaining, exceeded: total.exceeded || item.summary.exceeded }), { allocated: 0, spent: 0, remaining: 0, exceeded: false });
   const selectedBudget = selectedBudgetId ? budgets.find((budget) => budget.id === selectedBudgetId) || null : null;
 

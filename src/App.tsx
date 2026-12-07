@@ -17,10 +17,12 @@ import { appendAssetTransaction, appendAssetValuation, upsertAsset } from "./fea
 import { recordBillPayment, rescheduleBillOccurrence, skipBillOccurrence, upsertBill } from "./features/bills/billService.ts";
 import { inviteMember, resendInvitation, revokeInvitation, revokeMember, updateMemberAccess, updateWorkspaceSettings } from "./features/family/familyService.ts";
 import { addExpenseSplit, recordSplitSettlement } from "./features/expense-split/splitService.ts";
-import { renameCategoryLinks, selectAuthorizedCategoryTransactions, toggleCategoryArchived, upsertCategory } from "./features/categories/categoryService.ts";
+import { renameCategoryLinks, toggleCategoryArchived, upsertCategory } from "./features/categories/categoryService.ts";
 import { generateNotifications, selectAuthorizedNotifications } from "./features/notifications/notificationService.ts";
 import { summarizeNetWorth } from "./features/dashboard/netWorthService.ts";
+import { currentDashboardMonth } from "./features/dashboard/dashboardSelectors.ts";
 import { useThemePreference } from "./hooks/useThemePreference.ts";
+import { canViewRecord } from "./services/accessControl.ts";
 
 const NetWorthWorkspace = lazy(() => import("./features/dashboard/NetWorthWorkspace.tsx"));
 const TransactionWorkspace = lazy(() => import("./features/transactions/TransactionWorkspace.tsx"));
@@ -47,7 +49,7 @@ function App() {
     try { return sessionStorage.getItem("finance360-authenticated") === "true"; } catch { return false; }
   });
   const [activeNav, setActiveNav] = useState("Dashboard");
-  const [selectedMonth, setSelectedMonth] = useState("November 2024");
+  const [selectedMonth, setSelectedMonth] = useState(() => currentDashboardMonth());
   const [period, setPeriod] = useState("This month");
   const [showModal, setShowModal] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
@@ -72,8 +74,16 @@ function App() {
   const currentMemberId = role === "Admin" ? "member-alex" : role === "Member" ? "member-jamie" : "member-taylor";
   const monthLabel = useMemo(() => selectedMonth.split(" ")[0], [selectedMonth]);
   const currentMember = useMemo(() => familyWorkspace.members.find((member) => member.id === currentMemberId), [familyWorkspace.members, currentMemberId]);
-  const netWorthSummary = useMemo(() => summarizeNetWorth(accounts, transactions, assets, loans, role !== "Viewer"), [accounts, transactions, assets, loans, role]);
-  const categoryVisibleTransactions = useMemo(() => selectAuthorizedCategoryTransactions(transactions, currentMember), [transactions, currentMember]);
+  const authorizedTransactions = useMemo(() => transactions.filter((transaction) => canViewRecord(currentMember, transaction.visibility || "shared", transaction.owner || transaction.member)), [transactions, currentMember]);
+  const authorizedAccounts = useMemo(() => accounts.filter((account) => canViewRecord(currentMember, account.visibility, account.owner)), [accounts, currentMember]);
+  const authorizedBudgets = useMemo(() => budgets.filter((budget) => budget.scope === "Family" ? Boolean(currentMember?.access.viewSharedRecords) : Boolean(currentMember?.access.manageOwnRecords && budget.scope === currentMember?.name)), [budgets, currentMember]);
+  const authorizedGoals = useMemo(() => goals.filter((goal) => canViewRecord(currentMember, goal.visibility, goal.owner)), [goals, currentMember]);
+  const authorizedLoans = useMemo(() => loans.filter((loan) => canViewRecord(currentMember, loan.visibility, loan.owner)), [loans, currentMember]);
+  const authorizedAssets = useMemo(() => assets.filter((asset) => canViewRecord(currentMember, asset.visibility, asset.owner)), [assets, currentMember]);
+  const authorizedBills = useMemo(() => bills.filter((bill) => canViewRecord(currentMember, bill.visibility, bill.owner)), [bills, currentMember]);
+  const authorizedSplits = useMemo(() => expenseSplits.filter((split) => Boolean(currentMember && split.participantIds.includes(currentMember.id) && (split.visibility === "shared" ? currentMember.access.viewSharedRecords : true))), [expenseSplits, currentMember]);
+  const netWorthSummary = useMemo(() => summarizeNetWorth(authorizedAccounts, authorizedTransactions, authorizedAssets, authorizedLoans, true), [authorizedAccounts, authorizedTransactions, authorizedAssets, authorizedLoans]);
+  const categoryVisibleTransactions = authorizedTransactions;
   const visibleNotifications = useMemo(() => selectAuthorizedNotifications(generateNotifications({ bills, budgets, loans, goals, transactions, members: familyWorkspace.members, invitations: familyWorkspace.invitations, preferences: notificationPreferences }), currentMember).map((notification) => ({ ...notification, read: readNotificationIds.includes(notification.id) })), [bills, budgets, loans, goals, transactions, familyWorkspace.members, familyWorkspace.invitations, notificationPreferences, currentMember, readNotificationIds]);
 
   const announce = useCallback((message: string) => {
@@ -82,13 +92,20 @@ function App() {
     announceTimeout.current = window.setTimeout(() => setToast(""), 2800);
   }, []);
   const handleNav = useCallback((label: string) => { setActiveNav(label); setMobileNavOpen(false); }, []);
+  const handleRoleChange = useCallback((nextRole: UserRole) => {
+    setRole(nextRole);
+    setShowModal(false);
+    setEditingTransaction(null);
+    setMobileNavOpen(false);
+  }, []);
+  const currentOwner = currentMember?.name || "Family member";
 
   useEffect(() => () => {
     if (announceTimeout.current) window.clearTimeout(announceTimeout.current);
   }, []);
 
   const addTransaction = (draft: any) => {
-    setTransactions((current) => [...buildTransactionRecords(draft), ...current]);
+    setTransactions((current) => [...buildTransactionRecords({ ...draft, owner: draft.owner || currentOwner, member: draft.member || currentOwner }), ...current]);
     setShowModal(false);
     setEditingTransaction(null);
     announce(draft.type === "transfer" ? "Linked transfer saved" : "Transaction added to your register");
@@ -106,25 +123,25 @@ function App() {
     announce(transaction.linkedTransactionId ? "Linked transfer deleted" : "Transaction deleted");
   };
   const importTransactions = (rows: any[]) => {
-    const imported = buildImportedTransactionRecords(rows);
+    const imported = buildImportedTransactionRecords(rows.map((row) => ({ ...row, owner: row.owner || currentOwner, member: row.member || currentOwner })));
     setTransactions((current) => [...imported, ...current]);
     announce(imported.length + " transactions imported");
   };
-  const saveAccount = (draft: AccountDraft, existingId?: string) => { setAccounts((current) => upsertAccount(current, draft, existingId)); announce(existingId ? "Account details updated" : "Account added to your workspace"); };
+  const saveAccount = (draft: AccountDraft, existingId?: string) => { const nextDraft = draft.visibility === "private" ? { ...draft, owner: currentOwner } : draft; setAccounts((current) => upsertAccount(current, nextDraft, existingId)); announce(existingId ? "Account details updated" : "Account added to your workspace"); };
   const archiveAccount = (account: Account) => { if (!account.archived && !window.confirm("Archive this account? Its linked transaction history will stay available.")) return; setAccounts((current) => toggleAccountArchived(current, account.id)); announce(account.archived ? "Account restored" : "Account archived; history preserved"); };
   const reconcileAccount = (account: Account, statementBalance: number) => { setAccounts((current) => reconcileAccountRecords(current, account.id, statementBalance)); announce("Account reconciliation saved"); };
-  const transferBetweenAccounts = (draft: AccountTransferDraft) => { setTransactions((current) => [...buildAccountTransferTransactions(draft), ...current]); announce("Transfer posted as two linked ledger entries"); };
-  const saveBudget = (draft: BudgetDraft, existingId?: string) => { setBudgets((current) => upsertBudget(current, draft, existingId)); announce(existingId ? "Budget updated" : "Budget created"); };
-  const saveGoal = (draft: GoalDraft, existingId?: string) => { setGoals((current) => upsertGoal(current, draft, existingId)); announce(existingId ? "Savings goal updated" : "Savings goal created"); };
+  const transferBetweenAccounts = (draft: AccountTransferDraft) => { setTransactions((current) => [...buildAccountTransferTransactions({ ...draft, owner: draft.owner || currentOwner }), ...current]); announce("Transfer posted as two linked ledger entries"); };
+  const saveBudget = (draft: BudgetDraft, existingId?: string) => { const nextDraft = draft.scope !== "Family" ? { ...draft, scope: currentOwner } : draft; setBudgets((current) => upsertBudget(current, nextDraft, existingId)); announce(existingId ? "Budget updated" : "Budget created"); };
+  const saveGoal = (draft: GoalDraft, existingId?: string) => { const nextDraft = draft.visibility === "private" ? { ...draft, owner: currentOwner } : draft; setGoals((current) => upsertGoal(current, nextDraft, existingId)); announce(existingId ? "Savings goal updated" : "Savings goal created"); };
   const addGoalContribution = (goalId: string, contribution: Omit<GoalContribution, "id">) => { setGoals((current) => appendGoalContribution(current, goalId, contribution)); };
   const archiveGoal = (goal: Goal) => { if (!goal.archived && !window.confirm("Archive this completed goal? Its contribution history will stay available.")) return; setGoals((current) => toggleGoalArchived(current, goal.id)); announce(goal.archived ? "Goal restored" : "Completed goal archived"); };
-  const saveLoan = (draft: LoanDraft, existingId?: string) => { setLoans((current) => upsertLoan(current, draft, existingId)); announce(existingId ? "Loan details updated" : "Loan added to your liabilities"); };
+  const saveLoan = (draft: LoanDraft, existingId?: string) => { const nextDraft = draft.visibility === "private" ? { ...draft, owner: currentOwner } : draft; setLoans((current) => upsertLoan(current, nextDraft, existingId)); announce(existingId ? "Loan details updated" : "Loan added to your liabilities"); };
   const saveLoanPayment = (loanId: string, draft: LoanPaymentDraft) => { setLoans((current) => recordLoanPayment(current, loanId, draft)); };
   const correctPayment = (loanId: string, paymentId: string, draft: LoanPaymentDraft) => { setLoans((current) => correctLoanPayment(current, loanId, paymentId, draft)); };
-  const saveAsset = (draft: AssetDraft, existingId?: string) => { setAssets((current) => upsertAsset(current, draft, existingId)); announce(existingId ? "Asset details updated" : "Asset added to your inventory"); };
+  const saveAsset = (draft: AssetDraft, existingId?: string) => { const nextDraft = draft.visibility === "private" ? { ...draft, owner: currentOwner } : draft; setAssets((current) => upsertAsset(current, nextDraft, existingId)); announce(existingId ? "Asset details updated" : "Asset added to your inventory"); };
   const saveAssetValuation = (assetId: string, draft: AssetValuationDraft) => { setAssets((current) => appendAssetValuation(current, assetId, draft)); };
   const saveAssetTransaction = (assetId: string, draft: AssetTransactionDraft) => { setAssets((current) => appendAssetTransaction(current, assetId, draft)); };
-  const saveBill = (draft: BillDraft, existingId?: string) => { setBills((current) => upsertBill(current, draft, existingId)); announce(existingId ? "Bill details updated" : "Recurring bill created"); };
+  const saveBill = (draft: BillDraft, existingId?: string) => { const nextDraft = draft.visibility === "private" ? { ...draft, owner: currentOwner } : draft; setBills((current) => upsertBill(current, nextDraft, existingId)); announce(existingId ? "Bill details updated" : "Recurring bill created"); };
   const saveBillPayment = (occurrence: BillOccurrence, draft: BillPaymentDraft) => {
     if (occurrence.transactionId || transactions.some((transaction) => transaction.billOccurrenceId === occurrence.id)) { announce("This bill occurrence already has a linked payment"); return false; }
     const ledgerRecord = buildTransactionRecords({ amount: draft.amount, date: draft.paidDate, type: "expense", account: draft.account, category: occurrence.category, description: occurrence.name, owner: occurrence.owner, visibility: occurrence.visibility } as any)[0];
@@ -162,27 +179,27 @@ function App() {
   if (!authenticated) return <AuthFlow onAuthenticated={() => setAuthenticated(true)} />;
 
   const content = activeNav === "Dashboard"
-    ? <DashboardWorkspace monthLabel={monthLabel} period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={transactions} budgets={budgets} bills={bills} goals={goals} members={familyWorkspace.members} currentUserName={currentMember?.name || "Family member"} onNavigate={handleNav} announce={announce} canMutate={role !== "Viewer"} netWorthSummary={netWorthSummary} />
+    ? <DashboardWorkspace monthLabel={monthLabel} period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={authorizedTransactions} budgets={authorizedBudgets} bills={authorizedBills} goals={authorizedGoals} members={familyWorkspace.members} currentMember={currentMember} currentUserName={currentMember?.name || "Family member"} onNavigate={handleNav} announce={announce} canMutate={role !== "Viewer"} netWorthSummary={netWorthSummary} />
     : activeNav === "Transactions"
-      ? <TransactionWorkspace transactions={transactions} onCreate={() => { setEditingTransaction(null); setShowModal(true); }} onEdit={(transaction) => { setEditingTransaction(transaction); setShowModal(true); }} onDelete={deleteTransaction} onImport={importTransactions} announce={announce} canMutate={role !== "Viewer"} />
+      ? <TransactionWorkspace transactions={authorizedTransactions} onCreate={() => { setEditingTransaction(null); setShowModal(true); }} onEdit={(transaction) => { setEditingTransaction(transaction); setShowModal(true); }} onDelete={deleteTransaction} onImport={importTransactions} announce={announce} canMutate={role !== "Viewer"} />
       : activeNav === "Accounts"
-        ? <AccountWorkspace accounts={accounts} transactions={transactions} onSaveAccount={saveAccount} onArchive={archiveAccount} onReconcile={reconcileAccount} onTransfer={transferBetweenAccounts} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
+        ? <AccountWorkspace accounts={authorizedAccounts} transactions={authorizedTransactions} onSaveAccount={saveAccount} onArchive={archiveAccount} onReconcile={reconcileAccount} onTransfer={transferBetweenAccounts} announce={announce} canMutate={role !== "Viewer"} canViewPrivate />
         : activeNav === "Budgets"
-          ? <BudgetWorkspace budgets={budgets} transactions={transactions} onSaveBudget={saveBudget} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
+          ? <BudgetWorkspace budgets={authorizedBudgets} transactions={authorizedTransactions} onSaveBudget={saveBudget} announce={announce} canMutate={role !== "Viewer"} canViewPrivate />
             : activeNav === "Goals"
-              ? <GoalWorkspace goals={goals} accounts={accounts} onSaveGoal={saveGoal} onContribution={addGoalContribution} onArchive={archiveGoal} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
+              ? <GoalWorkspace goals={authorizedGoals} accounts={authorizedAccounts} onSaveGoal={saveGoal} onContribution={addGoalContribution} onArchive={archiveGoal} announce={announce} canMutate={role !== "Viewer"} canViewPrivate />
             : activeNav === "Family"
               ? <FamilyWorkspace workspace={familyWorkspace} currentRole={role} onInvite={inviteFamilyMember} onResendInvitation={resendFamilyInvitation} onRevokeInvitation={revokeFamilyInvitation} onUpdateMember={updateFamilyMember} onRemoveMember={removeFamilyMember} onSaveSettings={saveFamilySettings} announce={announce} />
             : activeNav === "Splits"
-              ? <ExpenseSplitWorkspace splits={expenseSplits} members={familyWorkspace.members} currentRole={role} currentMemberId={currentMemberId} onCreate={saveExpenseSplit} onSettle={saveSplitSettlement} announce={announce} />
+              ? <ExpenseSplitWorkspace splits={authorizedSplits} members={familyWorkspace.members} currentRole={role} currentMemberId={currentMemberId} onCreate={saveExpenseSplit} onSettle={saveSplitSettlement} announce={announce} />
             : activeNav === "Bills"
-              ? <BillsWorkspace bills={bills} accounts={accounts} onSaveBill={saveBill} onPayment={saveBillPayment} onReschedule={rescheduleBill} onSkip={skipBill} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
+              ? <BillsWorkspace bills={authorizedBills} accounts={authorizedAccounts} onSaveBill={saveBill} onPayment={saveBillPayment} onReschedule={rescheduleBill} onSkip={skipBill} announce={announce} canMutate={role !== "Viewer"} canViewPrivate />
               : activeNav === "Debt management"
-                ? <DebtWorkspace loans={loans} accounts={accounts} onSaveLoan={saveLoan} onPayment={saveLoanPayment} onCorrectPayment={correctPayment} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
+                ? <DebtWorkspace loans={authorizedLoans} accounts={authorizedAccounts} onSaveLoan={saveLoan} onPayment={saveLoanPayment} onCorrectPayment={correctPayment} announce={announce} canMutate={role !== "Viewer"} canViewPrivate />
                 : activeNav === "Investments"
-                  ? <InvestmentWorkspace assets={assets} accounts={accounts} onSaveAsset={saveAsset} onValuation={saveAssetValuation} onTransaction={saveAssetTransaction} announce={announce} canMutate={role !== "Viewer"} canViewPrivate={role !== "Viewer"} />
+                  ? <InvestmentWorkspace assets={authorizedAssets} accounts={authorizedAccounts} onSaveAsset={saveAsset} onValuation={saveAssetValuation} onTransaction={saveAssetTransaction} announce={announce} canMutate={role !== "Viewer"} canViewPrivate />
                 : activeNav === "Annual reports"
-                  ? <ReportsWorkspace transactions={transactions} budgets={budgets} goals={goals} members={familyWorkspace.members} currentRole={role} currentMemberId={currentMemberId} currency={familyWorkspace.settings.currency} announce={announce} />
+                ? <ReportsWorkspace transactions={authorizedTransactions} budgets={authorizedBudgets} goals={authorizedGoals} members={familyWorkspace.members} currentRole={role} currentMemberId={currentMemberId} currency={familyWorkspace.settings.currency} announce={announce} />
                   : activeNav === "Categories"
                     ? <CategoriesWorkspace categories={categoryRecords} transactions={categoryVisibleTransactions} onSaveCategory={saveCategory} onArchiveCategory={archiveCategory} announce={announce} canMutate={role !== "Viewer"} />
                   : activeNav === "Notifications"
@@ -193,7 +210,7 @@ function App() {
                       ? <SettingsWorkspace settings={familyWorkspace.settings} members={familyWorkspace.members} role={role} themePreference={themePreference} onThemePreferenceChange={setThemePreference} onSaveSettings={saveFamilySettings} onNavigate={handleNav} announce={announce} />
                     : <FeaturePlaceholder label={activeNav} role={role} announce={announce} />;
 
-  return <><AppLayout activeNav={activeNav} navItems={navItems} role={role} theme={resolvedTheme} themePreference={themePreference} workspaceName={familyWorkspace.settings.familyName} currentUserName={currentMember?.name || "Family member"} onThemePreferenceChange={setThemePreference} sidebarCollapsed={sidebarCollapsed} mobileNavOpen={mobileNavOpen} onNavigate={handleNav} onToggleSidebar={() => setSidebarCollapsed((value) => !value)} onToggleMobileNav={setMobileNavOpen} onQuickAdd={() => setShowModal(true)} canMutate={role !== "Viewer"} notificationCount={visibleNotifications.filter((notification) => !notification.read).length} onRoleChange={setRole} announce={announce}><Suspense fallback={<WorkspaceLoading />}>{content}</Suspense></AppLayout>{showModal && role !== "Viewer" && <Suspense fallback={null}><AddTransactionModal accounts={accounts} categories={activeCategoryOptions} initialTransaction={editingTransaction} onClose={() => { setShowModal(false); setEditingTransaction(null); }} onAdd={saveTransaction} /></Suspense>}{toast && <ToastNotification message={toast} onDismiss={() => setToast("")} />}</>;
+  return <><AppLayout activeNav={activeNav} navItems={navItems} role={role} theme={resolvedTheme} themePreference={themePreference} workspaceName={familyWorkspace.settings.familyName} currentUserName={currentMember?.name || "Family member"} onThemePreferenceChange={setThemePreference} sidebarCollapsed={sidebarCollapsed} mobileNavOpen={mobileNavOpen} onNavigate={handleNav} onToggleSidebar={() => setSidebarCollapsed((value) => !value)} onToggleMobileNav={setMobileNavOpen} onQuickAdd={() => setShowModal(true)} canMutate={role !== "Viewer"} notificationCount={visibleNotifications.filter((notification) => !notification.read).length} onRoleChange={handleRoleChange} announce={announce}><Suspense fallback={<WorkspaceLoading />}>{content}</Suspense></AppLayout>{showModal && role !== "Viewer" && <Suspense fallback={null}><AddTransactionModal accounts={authorizedAccounts} categories={activeCategoryOptions} initialTransaction={editingTransaction} onClose={() => { setShowModal(false); setEditingTransaction(null); }} onAdd={saveTransaction} /></Suspense>}{toast && <ToastNotification message={toast} onDismiss={() => setToast("")} />}</>;
 }
 
 export default App;

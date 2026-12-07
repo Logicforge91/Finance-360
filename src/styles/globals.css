@@ -994,3 +994,75 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 @media (min-width: 768px) and (max-width: 1023px) {
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Final dark-theme contrast and financial-value fixes. */
+.theme-dark {
+  --text: #E2E8F0;
+  --ink: #E2E8F0;
+  --muted: #94A3B8;
+  --border: #334155;
+  --line: #334155;
+  --light-bg: #0F172A;
+}
+.theme-dark .page-intro h1,
+.theme-dark .workspace-switcher strong,
+.theme-dark .breadcrumb strong,
+.theme-dark .topbar-profile strong,
+.theme-dark .member-copy strong { color: #F8FAFC; }
+.theme-dark .page-intro p,
+.theme-dark .workspace-switcher small,
+.theme-dark .profile-label small,
+.theme-dark .breadcrumb,
+.theme-dark .card-heading p,
+.theme-dark .metric-top,
+.theme-dark .metric-bottom small,
+.theme-dark .view-controls,
+.theme-dark .dashboard-filter-summary small,
+.theme-dark .member-copy small { color: #94A3B8; }
+.theme-dark .member-state { color: #5EEAD4; }
+.theme-dark .family-goal-card { background: linear-gradient(145deg, #332A0B, #3A2C0B); border-color: #A16207; }
+.theme-dark .family-goal-card h2,
+.theme-dark .goal-amounts strong { color: #FEF3C7; }
+.theme-dark .family-goal-card p,
+.theme-dark .goal-amounts span,
+.theme-dark .goal-footer > span { color: #FDE68A; }
+.theme-dark .goal-amounts b { color: #FBBF24; }
+.theme-dark .goal-progress { background: #5B4510; }
+.theme-dark .goal-progress span { background: #F59E0B; }
+.theme-dark .family-goal-card .more-button { color: #FDE68A; }
+.theme-dark .dashboard-pulse-stats strong {
+  overflow: visible;
+  font-size: clamp(18px, 1.8vw, 24px);
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  .theme-dark .dashboard-pulse-stats strong { font-size: 18px; }
+}
+
+/* Shell stability: keep the complete navigation available without clipping the footer actions. */
+.sidebar {
+  align-self: flex-start;
+  min-height: 100vh;
+  max-height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, .28) transparent;
+}
+.sidebar::-webkit-scrollbar { width: 6px; }
+.sidebar::-webkit-scrollbar-track { background: transparent; }
+.sidebar::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .28); border-radius: 999px; }
+.sidebar { overflow: hidden; }
+.sidebar-nav-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, .28) transparent; }
+.sidebar-nav-scroll::-webkit-scrollbar { width: 6px; }
+.sidebar-nav-scroll::-webkit-scrollbar-track { background: transparent; }
+.sidebar-nav-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .28); border-radius: 999px; }
+.sidebar-bottom { flex: 0 0 auto; margin-top: 14px; padding-bottom: 2px; }
+.main-content { overflow-x: clip; }
+.topbar { position: sticky; top: 0; z-index: 30; }
+@media (max-width: 767px) {
+  .sidebar { min-height: 100vh; max-height: 100vh; }
+}

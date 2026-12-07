@@ -1,4 +1,5 @@
 import type { Category, CategoryDraft, CategoryType, Transaction, WorkspaceMember } from "../../types/finance.ts";
+import { canViewRecord } from "../../services/accessControl.ts";
 
 export function createCategoryId() {
   return `category-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -34,11 +35,7 @@ export function getCategoryLinkedTransactionCount(category: Category, transactio
 
 export function selectAuthorizedCategoryTransactions(transactions: Transaction[], member?: WorkspaceMember) {
   if (!member || member.status !== "active") return [];
-  return transactions.filter((transaction) => {
-    const isMine = (transaction.owner || transaction.member) === member.name;
-    const isShared = transaction.visibility !== "private" && member.access.viewSharedRecords;
-    return isMine || isShared;
-  });
+  return transactions.filter((transaction) => canViewRecord(member, transaction.visibility || "shared", transaction.owner || transaction.member));
 }
 
 export function getDescendantCategoryIds(categories: Category[], categoryId: string) {

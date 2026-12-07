@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildAccountTransferTransactions } from "../src/features/accounts/accountService.ts";
 import { getBillOccurrences, recordBillPayment } from "../src/features/bills/billService.ts";
 import { validateCategoryDraft } from "../src/features/categories/categoryService.ts";
-import { selectDashboardTotals } from "../src/features/dashboard/dashboardSelectors.ts";
+import { selectDashboardTotals, selectDashboardTransactions, shiftDashboardMonth } from "../src/features/dashboard/dashboardSelectors.ts";
 import { summarizeNetWorth } from "../src/features/dashboard/netWorthService.ts";
 import { defaultAccessForRole, canRemoveMember, updateWorkspaceSettings } from "../src/features/family/familyService.ts";
 import { loanMetrics, recordLoanPayment } from "../src/features/loans/loanService.ts";
@@ -46,6 +46,22 @@ describe("transaction and dashboard rules", () => {
   it("nets refunds against expenses and never returns a negative expense total", () => {
     const totals = selectDashboardTotals([transaction({ type: "income", amount: "+₹100.00" }), transaction({ type: "expense", amount: "-₹45.00" }), transaction({ type: "refund", amount: "+₹60.00" })]);
     expect(totals).toEqual({ income: 100, expenses: 0, surplus: 100 });
+  });
+
+  it("applies dashboard date ranges and ownership visibility", () => {
+    const rows = selectDashboardTransactions([
+      transaction({ id: "shared-current", date: "2026-12-05", visibility: "shared" }),
+      transaction({ id: "private-own", date: "2026-12-05", visibility: "private", owner: "Alex Morgan", member: "Alex Morgan" }),
+      transaction({ id: "private-other", date: "2026-12-05", visibility: "private", owner: "Jamie Morgan", member: "Jamie Morgan" }),
+      transaction({ id: "shared-old", date: "2026-11-30", visibility: "shared" }),
+    ], { member: "Everyone", account: "All accounts", view: "Shared view" }, activeMember, "This month", "December 2026", new Date("2026-12-07T00:00:00"));
+
+    expect(rows.map((row) => row.id)).toEqual(["shared-current"]);
+    expect(selectDashboardTransactions([
+      transaction({ id: "private-own", date: "2026-12-05", visibility: "private", owner: "Alex Morgan", member: "Alex Morgan" }),
+      transaction({ id: "private-other", date: "2026-12-05", visibility: "private", owner: "Jamie Morgan", member: "Jamie Morgan" }),
+    ], { member: "Everyone", account: "All accounts", view: "Personal view" }, activeMember, "This month", "December 2026", new Date("2026-12-07T00:00:00")).map((row) => row.id)).toEqual(["private-own"]);
+    expect(shiftDashboardMonth("December 2026", -1)).toBe("November 2026");
   });
 });
 

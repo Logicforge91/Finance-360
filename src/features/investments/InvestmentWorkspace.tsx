@@ -6,6 +6,7 @@ import type { Account, Asset, AssetDraft, AssetTransaction, AssetTransactionDraf
 import { assetMetrics, maturityState } from "./assetService.ts";
 import { formatCurrency } from "../../utils/formatCurrency.ts";
 import { cn } from "../../utils/classNames.ts";
+import { todayDateKey } from "../../utils/date.ts";
 
 type InvestmentWorkspaceProps = {
   assets: Asset[];
@@ -60,7 +61,7 @@ function AssetFormModal({ initialAsset, onClose, onSave }: { initialAsset: Asset
   const [assetType, setAssetType] = useState<AssetType>(initialAsset?.assetType || "Mutual fund");
   const [name, setName] = useState(initialAsset?.name || "");
   const [owner, setOwner] = useState(initialAsset?.owner || "Family");
-  const [purchaseDate, setPurchaseDate] = useState(initialAsset?.purchaseDate || "2026-12-05");
+  const [purchaseDate, setPurchaseDate] = useState(initialAsset?.purchaseDate || todayDateKey());
   const [cost, setCost] = useState(initialAsset ? String(initialAsset.cost) : "");
   const [units, setUnits] = useState(initialAsset?.units !== undefined ? String(initialAsset.units) : "");
   const [valuationDate, setValuationDate] = useState(initialAsset?.valuationDate || "");
@@ -94,7 +95,7 @@ function AssetFormModal({ initialAsset, onClose, onSave }: { initialAsset: Asset
 }
 
 function ValuationForm({ onCancel, onSave }: { onCancel: () => void; onSave: (draft: AssetValuationDraft) => void }) {
-  const [date, setDate] = useState("2026-12-05");
+  const [date, setDate] = useState(todayDateKey());
   const [value, setValue] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
@@ -104,7 +105,7 @@ function ValuationForm({ onCancel, onSave }: { onCancel: () => void; onSave: (dr
 
 function AssetTransactionForm({ onCancel, onSave }: { onCancel: () => void; onSave: (draft: AssetTransactionDraft) => void }) {
   const [type, setType] = useState<AssetTransaction["type"]>("purchase");
-  const [date, setDate] = useState("2026-12-05");
+  const [date, setDate] = useState(todayDateKey());
   const [amount, setAmount] = useState("");
   const [units, setUnits] = useState("");
   const [realizedGain, setRealizedGain] = useState("");

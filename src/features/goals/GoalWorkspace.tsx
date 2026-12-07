@@ -4,6 +4,7 @@ import CardHeading from "../../components/ui/CardHeading.tsx";
 import PageIntro from "../../components/layout/PageIntro.tsx";
 import { cn } from "../../utils/classNames.ts";
 import { formatCurrency } from "../../utils/formatCurrency.ts";
+import { todayDateKey } from "../../utils/date.ts";
 import type { Account, Goal, GoalContribution, GoalDraft, GoalContributionType } from "../../types/finance.ts";
 
 type GoalWorkspaceProps = {
@@ -82,7 +83,7 @@ function GoalDetailModal({ goal, accounts, canMutate, onClose, onEdit, onContrib
 function ContributionForm({ mode, accounts, saved, onCancel, onSave }: { mode: GoalContributionType; accounts: Account[]; saved: number; onCancel: () => void; onSave: (contribution: Omit<GoalContribution, "id">) => void }) {
   const [type, setType] = useState<"earmark" | "deposit">(mode === "withdrawal" ? "deposit" : mode);
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState("2026-12-05");
+  const [date, setDate] = useState(todayDateKey());
   const [linkedAccount, setLinkedAccount] = useState(accounts[0]?.name || "");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
