@@ -6,6 +6,11 @@ Centralized finance hub for family members.
 
 ~~~text
 src/
+├── app/                    # application composition and orchestration
+│   ├── App.tsx             # authenticated app composition only
+│   ├── routes/             # feature workspace router and route boundaries
+│   ├── session/            # single-user session identity
+│   └── state/              # workspace state, selectors, and mutations
 ├── assets/
 ├── components/
 │   ├── ui/
@@ -40,9 +45,23 @@ src/
 ├── utils/
 ├── config/
 ├── styles/
-├── App.tsx
+├── App.tsx                 # stable public entrypoint
 └── main.tsx
 ~~~
+
+The frontend follows a feature-first structure with explicit boundaries:
+
+- `app/` composes the application and owns cross-feature orchestration.
+- `features/` owns module UI and domain services for each finance capability.
+- `components/` contains reusable presentation primitives only.
+- `services/` contains cross-feature policies such as authorization.
+- `types/` contains shared domain contracts.
+- `data/` contains demo seed data and navigation metadata.
+
+The current client is configured for one signed-in workspace owner. Family members
+remain available as shared-record participants without becoming alternate client
+sessions. The main state boundary is `useFinanceWorkspace`, so future API/query
+adapters can replace the demo data without expanding `App.tsx`.
 
 The repository also contains a separately deployable service:
 
