@@ -57,7 +57,7 @@ export function allocateShares(totalPaise: number, method: SplitMethod, particip
   const ids = uniqueParticipantIds(participantIds);
   if (ids.length < 2) throw new Error("Choose at least two participants.");
   const allocationByParticipant = new Map(allocations.map((allocation) => [allocation.participantId, allocation]));
-  if (allocations.length !== ids.length || ids.some((id) => !allocationByParticipant.has(id))) throw new Error("Add an allocation for every participant.");
+  if (method !== "equal" && (allocations.length !== ids.length || ids.some((id) => !allocationByParticipant.has(id)))) throw new Error("Add an allocation for every participant.");
 
   if (method === "exact") {
     const shares = ids.map((participantId) => {

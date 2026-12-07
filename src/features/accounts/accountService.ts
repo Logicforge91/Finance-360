@@ -20,7 +20,26 @@ export function reconcileAccount(accounts: Account[], accountId: string, stateme
     : account);
 }
 
+export function transactionAmount(amount: string) {
+  return Number(amount.replace(/[^\d.-]/g, "")) || 0;
+}
+
+export function calculateAccountBalance(account: Account, transactions: Transaction[], canViewPrivate = true) {
+  return transactions.reduce((balance, transaction) => {
+    if (!canViewPrivate && transaction.visibility === "private") return balance;
+    if (transaction.account !== account.name) return balance;
+    const amount = transactionAmount(transaction.amount);
+    if (account.type !== "credit_card") return balance + amount;
+    if (transaction.type === "expense") return balance + Math.abs(amount);
+    if (transaction.type === "refund") return balance - Math.abs(amount);
+    if (transaction.type === "transfer") return balance + (amount > 0 ? -Math.abs(amount) : Math.abs(amount));
+    return balance - amount;
+  }, account.openingBalance);
+}
+
 export function buildAccountTransferTransactions(draft: AccountTransferDraft): Transaction[] {
+  if (!draft.sourceAccount || !draft.destinationAccount || draft.sourceAccount === draft.destinationAccount) throw new Error("Choose different source and destination accounts.");
+  if (!Number.isFinite(draft.amount) || draft.amount <= 0) throw new Error("Transfer amount must be positive.");
   const formattedAmount = formatCurrency(Math.abs(draft.amount));
   const outgoingId = `txn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const incomingId = `txn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;

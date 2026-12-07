@@ -13,6 +13,12 @@ export function createTransactionId() {
   return `txn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+export function validateTransactionDraft(draft: TransactionDraft) {
+  if (!Number.isFinite(draft.amount) || draft.amount <= 0) throw new Error("Transaction amount must be positive.");
+  if (!draft.date) throw new Error("Choose a transaction date.");
+  if (draft.type === "transfer" && (!draft.account || !draft.destinationAccount || draft.account === draft.destinationAccount)) throw new Error("Transfers need different source and destination accounts.");
+}
+
 function transactionVisuals(type: Transaction["type"]) {
   return {
     icon: type === "transfer" ? "split" : type === "income" || type === "refund" ? "briefcase" : "receipt",
@@ -21,6 +27,7 @@ function transactionVisuals(type: Transaction["type"]) {
 }
 
 export function buildTransactionRecords(draft: TransactionDraft, idFactory: IdFactory = createTransactionId): Transaction[] {
+  validateTransactionDraft(draft);
   const merchant = draft.description || draft.merchant || "Account transfer";
   const visuals = transactionVisuals(draft.type);
   const base = {
@@ -54,6 +61,7 @@ export function buildTransactionRecords(draft: TransactionDraft, idFactory: IdFa
 }
 
 export function updateTransactionRecords(current: Transaction[], editingTransaction: Transaction, draft: TransactionDraft): Transaction[] {
+  validateTransactionDraft(draft);
   const sign = draft.type === "transfer"
     ? (editingTransaction.amount.trim().startsWith("+") ? "+" : "-")
     : draft.type === "income" || draft.type === "refund" ? "+" : "-";

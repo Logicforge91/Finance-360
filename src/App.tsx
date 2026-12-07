@@ -1,22 +1,9 @@
-import React, { useMemo, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppLayout from "./layouts/AppLayout.tsx";
 import AuthFlow from "./features/auth/AuthFlow.tsx";
 import DashboardWorkspace from "./features/dashboard/DashboardWorkspace.tsx";
-import NetWorthWorkspace from "./features/dashboard/NetWorthWorkspace.tsx";
-import TransactionWorkspace from "./features/transactions/TransactionWorkspace.tsx";
-import AddTransactionModal from "./features/transactions/AddTransactionModal.tsx";
-import AccountWorkspace from "./features/accounts/AccountWorkspace.tsx";
-import BudgetWorkspace from "./features/budgets/BudgetWorkspace.tsx";
-import GoalWorkspace from "./features/goals/GoalWorkspace.tsx";
-import BillsWorkspace from "./features/bills/BillsWorkspace.tsx";
-import FamilyWorkspace from "./features/family/FamilyWorkspace.tsx";
-import ExpenseSplitWorkspace from "./features/expense-split/ExpenseSplitWorkspace.tsx";
-import DebtWorkspace from "./features/loans/DebtWorkspace.tsx";
-import InvestmentWorkspace from "./features/investments/InvestmentWorkspace.tsx";
-import ReportsWorkspace from "./features/reports/ReportsWorkspace.tsx";
-import CategoriesWorkspace from "./features/categories/CategoriesWorkspace.tsx";
-import NotificationsWorkspace from "./features/notifications/NotificationsWorkspace.tsx";
 import FeaturePlaceholder from "./components/common/FeaturePlaceholder.tsx";
+import StatePanel from "./components/common/StatePanel.tsx";
 import ToastNotification from "./components/common/ToastNotification.tsx";
 import { initialAccounts, initialAssets, initialBills, initialBudgets, initialCategories, initialExpenseSplits, initialFamilyWorkspace, initialGoals, initialLoans, initialNotificationPreferences, initialTransactions } from "./data/financeData.ts";
 import navItems from "./data/navigation.ts";
@@ -32,7 +19,28 @@ import { inviteMember, resendInvitation, revokeInvitation, revokeMember, updateM
 import { addExpenseSplit, recordSplitSettlement } from "./features/expense-split/splitService.ts";
 import { renameCategoryLinks, selectAuthorizedCategoryTransactions, toggleCategoryArchived, upsertCategory } from "./features/categories/categoryService.ts";
 import { generateNotifications, selectAuthorizedNotifications } from "./features/notifications/notificationService.ts";
+import { summarizeNetWorth } from "./features/dashboard/netWorthService.ts";
 import { useThemePreference } from "./hooks/useThemePreference.ts";
+
+const NetWorthWorkspace = lazy(() => import("./features/dashboard/NetWorthWorkspace.tsx"));
+const TransactionWorkspace = lazy(() => import("./features/transactions/TransactionWorkspace.tsx"));
+const AddTransactionModal = lazy(() => import("./features/transactions/AddTransactionModal.tsx"));
+const AccountWorkspace = lazy(() => import("./features/accounts/AccountWorkspace.tsx"));
+const BudgetWorkspace = lazy(() => import("./features/budgets/BudgetWorkspace.tsx"));
+const GoalWorkspace = lazy(() => import("./features/goals/GoalWorkspace.tsx"));
+const BillsWorkspace = lazy(() => import("./features/bills/BillsWorkspace.tsx"));
+const FamilyWorkspace = lazy(() => import("./features/family/FamilyWorkspace.tsx"));
+const ExpenseSplitWorkspace = lazy(() => import("./features/expense-split/ExpenseSplitWorkspace.tsx"));
+const DebtWorkspace = lazy(() => import("./features/loans/DebtWorkspace.tsx"));
+const InvestmentWorkspace = lazy(() => import("./features/investments/InvestmentWorkspace.tsx"));
+const ReportsWorkspace = lazy(() => import("./features/reports/ReportsWorkspace.tsx"));
+const CategoriesWorkspace = lazy(() => import("./features/categories/CategoriesWorkspace.tsx"));
+const NotificationsWorkspace = lazy(() => import("./features/notifications/NotificationsWorkspace.tsx"));
+const SettingsWorkspace = lazy(() => import("./features/settings/SettingsWorkspace.tsx"));
+
+function WorkspaceLoading() {
+  return <StatePanel kind="loading" compact title="Loading workspace" description="Preparing the records for this area." />;
+}
 
 function App() {
   const [authenticated, setAuthenticated] = useState(() => {
@@ -60,14 +68,24 @@ function App() {
   const [toast, setToast] = useState("");
   const { preference: themePreference, resolvedTheme, setPreference: setThemePreference } = useThemePreference();
   const [role, setRole] = useState<UserRole>("Admin");
+  const announceTimeout = useRef<number | undefined>(undefined);
   const currentMemberId = role === "Admin" ? "member-alex" : role === "Member" ? "member-jamie" : "member-taylor";
   const monthLabel = useMemo(() => selectedMonth.split(" ")[0], [selectedMonth]);
   const currentMember = useMemo(() => familyWorkspace.members.find((member) => member.id === currentMemberId), [familyWorkspace.members, currentMemberId]);
+  const netWorthSummary = useMemo(() => summarizeNetWorth(accounts, transactions, assets, loans, role !== "Viewer"), [accounts, transactions, assets, loans, role]);
   const categoryVisibleTransactions = useMemo(() => selectAuthorizedCategoryTransactions(transactions, currentMember), [transactions, currentMember]);
   const visibleNotifications = useMemo(() => selectAuthorizedNotifications(generateNotifications({ bills, budgets, loans, goals, transactions, members: familyWorkspace.members, invitations: familyWorkspace.invitations, preferences: notificationPreferences }), currentMember).map((notification) => ({ ...notification, read: readNotificationIds.includes(notification.id) })), [bills, budgets, loans, goals, transactions, familyWorkspace.members, familyWorkspace.invitations, notificationPreferences, currentMember, readNotificationIds]);
 
-  const announce = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2800); };
-  const handleNav = (label: string) => { setActiveNav(label); setMobileNavOpen(false); };
+  const announce = useCallback((message: string) => {
+    setToast(message);
+    if (announceTimeout.current) window.clearTimeout(announceTimeout.current);
+    announceTimeout.current = window.setTimeout(() => setToast(""), 2800);
+  }, []);
+  const handleNav = useCallback((label: string) => { setActiveNav(label); setMobileNavOpen(false); }, []);
+
+  useEffect(() => () => {
+    if (announceTimeout.current) window.clearTimeout(announceTimeout.current);
+  }, []);
 
   const addTransaction = (draft: any) => {
     setTransactions((current) => [...buildTransactionRecords(draft), ...current]);
@@ -144,7 +162,7 @@ function App() {
   if (!authenticated) return <AuthFlow onAuthenticated={() => setAuthenticated(true)} />;
 
   const content = activeNav === "Dashboard"
-    ? <DashboardWorkspace monthLabel={monthLabel} period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={transactions} onNavigate={handleNav} announce={announce} canMutate={role !== "Viewer"} />
+    ? <DashboardWorkspace monthLabel={monthLabel} period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={transactions} budgets={budgets} bills={bills} goals={goals} members={familyWorkspace.members} currentUserName={currentMember?.name || "Family member"} onNavigate={handleNav} announce={announce} canMutate={role !== "Viewer"} netWorthSummary={netWorthSummary} />
     : activeNav === "Transactions"
       ? <TransactionWorkspace transactions={transactions} onCreate={() => { setEditingTransaction(null); setShowModal(true); }} onEdit={(transaction) => { setEditingTransaction(transaction); setShowModal(true); }} onDelete={deleteTransaction} onImport={importTransactions} announce={announce} canMutate={role !== "Viewer"} />
       : activeNav === "Accounts"
@@ -170,10 +188,12 @@ function App() {
                   : activeNav === "Notifications"
                     ? <NotificationsWorkspace notifications={visibleNotifications} preferences={notificationPreferences} onMarkRead={markNotificationRead} onMarkAllRead={markAllNotificationsRead} onUpdatePreference={updateNotificationPreference} onOpenRelated={(notification) => { if (notification.relatedRoute) handleNav(notification.relatedRoute); }} announce={announce} />
                   : activeNav === "Net worth"
-                    ? <NetWorthWorkspace announce={announce} canMutate={role !== "Viewer"} />
+                    ? <NetWorthWorkspace announce={announce} canMutate={role !== "Viewer"} summary={netWorthSummary} />
+                    : activeNav === "Settings"
+                      ? <SettingsWorkspace settings={familyWorkspace.settings} members={familyWorkspace.members} role={role} themePreference={themePreference} onThemePreferenceChange={setThemePreference} onSaveSettings={saveFamilySettings} onNavigate={handleNav} announce={announce} />
                     : <FeaturePlaceholder label={activeNav} role={role} announce={announce} />;
 
-  return <><AppLayout activeNav={activeNav} navItems={navItems} role={role} theme={resolvedTheme} themePreference={themePreference} onThemePreferenceChange={setThemePreference} sidebarCollapsed={sidebarCollapsed} mobileNavOpen={mobileNavOpen} onNavigate={handleNav} onToggleSidebar={() => setSidebarCollapsed((value) => !value)} onToggleMobileNav={setMobileNavOpen} onQuickAdd={() => setShowModal(true)} canMutate={role !== "Viewer"} notificationCount={visibleNotifications.filter((notification) => !notification.read).length} onRoleChange={setRole} announce={announce}>{content}</AppLayout>{showModal && role !== "Viewer" && <AddTransactionModal accounts={accounts} categories={activeCategoryOptions} initialTransaction={editingTransaction} onClose={() => { setShowModal(false); setEditingTransaction(null); }} onAdd={saveTransaction} />}{toast && <ToastNotification message={toast} onDismiss={() => setToast("")} />}</>;
+  return <><AppLayout activeNav={activeNav} navItems={navItems} role={role} theme={resolvedTheme} themePreference={themePreference} workspaceName={familyWorkspace.settings.familyName} currentUserName={currentMember?.name || "Family member"} onThemePreferenceChange={setThemePreference} sidebarCollapsed={sidebarCollapsed} mobileNavOpen={mobileNavOpen} onNavigate={handleNav} onToggleSidebar={() => setSidebarCollapsed((value) => !value)} onToggleMobileNav={setMobileNavOpen} onQuickAdd={() => setShowModal(true)} canMutate={role !== "Viewer"} notificationCount={visibleNotifications.filter((notification) => !notification.read).length} onRoleChange={setRole} announce={announce}><Suspense fallback={<WorkspaceLoading />}>{content}</Suspense></AppLayout>{showModal && role !== "Viewer" && <Suspense fallback={null}><AddTransactionModal accounts={accounts} categories={activeCategoryOptions} initialTransaction={editingTransaction} onClose={() => { setShowModal(false); setEditingTransaction(null); }} onAdd={saveTransaction} /></Suspense>}{toast && <ToastNotification message={toast} onDismiss={() => setToast("")} />}</>;
 }
 
 export default App;

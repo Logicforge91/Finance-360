@@ -4,6 +4,7 @@ import CardHeading from "../../components/ui/CardHeading.tsx";
 import PageIntro from "../../components/layout/PageIntro.tsx";
 import AccountFormModal from "./AccountFormModal.tsx";
 import AccountTransferModal from "./AccountTransferModal.tsx";
+import { calculateAccountBalance } from "./accountService.ts";
 import { cn } from "../../utils/classNames.ts";
 import { formatCurrency } from "../../utils/formatCurrency.ts";
 import type { Account, AccountDraft, AccountTransferDraft, Transaction } from "../../types/finance.ts";
@@ -22,27 +23,10 @@ type AccountWorkspaceProps = {
 
 const accountTypeLabels = { cash: "Cash", bank: "Bank account", joint: "Joint account", wallet: "Wallet", credit_card: "Credit card" };
 
-function transactionAmount(amount: string) {
-  return Number(amount.replace(/[^\d.-]/g, "")) || 0;
-}
-
 function accountIcon(type: Account["type"]) {
   if (type === "credit_card") return "card";
   if (type === "joint") return "users";
   return "wallet";
-}
-
-function calculateAccountBalance(account: Account, transactions: Transaction[], canViewPrivate: boolean) {
-  return transactions.reduce((balance, transaction) => {
-    if (!canViewPrivate && transaction.visibility === "private") return balance;
-    if (transaction.account !== account.name) return balance;
-    const amount = transactionAmount(transaction.amount);
-    if (account.type !== "credit_card") return balance + amount;
-    if (transaction.type === "expense") return balance + Math.abs(amount);
-    if (transaction.type === "refund") return balance - Math.abs(amount);
-    if (transaction.type === "transfer") return balance + (amount > 0 ? -Math.abs(amount) : Math.abs(amount));
-    return balance - amount;
-  }, account.openingBalance);
 }
 
 function reconciliationState(account: Account, balance: number) {

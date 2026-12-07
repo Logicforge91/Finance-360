@@ -51,6 +51,7 @@ import {
   WalletCards,
   X,
 } from "lucide-react";
+import { memo } from "react";
 import type { LucideIcon } from "lucide-react";
 
 type IconProps = {
@@ -114,7 +115,9 @@ const iconMap: Record<string, LucideIcon> = {
   edit: Pencil,
 };
 
-export default function Icon({ name, size = 18, strokeWidth = 1.8, className }: IconProps) {
+function Icon({ name, size = 18, strokeWidth = 1.8, className }: IconProps) {
   const IconComponent = iconMap[name] || LayoutDashboard;
   return <IconComponent aria-hidden="true" className={className} size={size} strokeWidth={strokeWidth} />;
 }
+
+export default memo(Icon);
