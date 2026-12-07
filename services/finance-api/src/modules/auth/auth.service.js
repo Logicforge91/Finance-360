@@ -1,8 +1,8 @@
-import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { HttpError } from "../../shared/errors/httpError.js";
 import { readJsonBody } from "../../shared/http/body.js";
 
-export async function register({ request, store, maxBodyBytes }) {
+export async function register({ request, store, maxBodyBytes, sessionSecret }) {
   const value = await readJsonBody(request, maxBodyBytes);
   const name = String(value.name || "").trim();
   const email = String(value.email || "").trim().toLowerCase();
@@ -47,16 +47,44 @@ export async function register({ request, store, maxBodyBytes }) {
   store.addUser({ id: userId, name, email, passwordSalt, passwordHash, memberId, workspaceId });
   store.addWorkspace(workspace);
 
-  return { status: 201, body: { data: presentSession({ userId, memberId, workspaceId }) } };
+  return { status: 201, body: { data: presentSession({ userId, memberId, workspaceId }, sessionSecret) } };
 }
 
-export async function login({ request, store, maxBodyBytes }) {
+export async function login({ request, store, maxBodyBytes, sessionSecret }) {
   const value = await readJsonBody(request, maxBodyBytes);
   const email = String(value.email || "").trim().toLowerCase();
   const password = String(value.password || "");
   const user = store.getUserByEmail(email);
   if (!user || !verifyPassword(password, user.passwordSalt, user.passwordHash)) throw HttpError.unauthorized("Invalid email or password");
-  return { status: 200, body: { data: presentSession(user) } };
+  return { status: 200, body: { data: presentSession(user, sessionSecret) } };
+}
+
+export function createSessionToken(session, secret) {
+  const payload = {
+    userId: session.userId || session.id,
+    memberId: session.memberId,
+    workspaceId: session.workspaceId,
+    expiresAt: Date.now() + 1000 * 60 * 60 * 24 * 7,
+  };
+  const encoded = encodePayload(payload);
+  return `${encoded}.${sign(encoded, secret)}`;
+}
+
+export function verifySessionToken(token, secret) {
+  if (typeof token !== "string" || !token) return null;
+  const [encoded, providedSignature] = token.split(".");
+  if (!encoded || !providedSignature) return null;
+  const expectedSignature = sign(encoded, secret);
+  const provided = Buffer.from(providedSignature);
+  const expected = Buffer.from(expectedSignature);
+  if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    if (!payload.userId || !payload.memberId || !payload.workspaceId || !Number.isFinite(payload.expiresAt) || payload.expiresAt <= Date.now()) return null;
+    return payload;
+  } catch {
+    return null;
+  }
 }
 
 function hashPassword(password, salt) {
@@ -70,6 +98,19 @@ function verifyPassword(password, salt, expectedHash) {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-function presentSession(session) {
-  return { userId: session.userId || session.id, memberId: session.memberId, workspaceId: session.workspaceId };
+function presentSession(session, secret) {
+  return {
+    userId: session.userId || session.id,
+    memberId: session.memberId,
+    workspaceId: session.workspaceId,
+    token: createSessionToken(session, secret),
+  };
+}
+
+function encodePayload(payload) {
+  return Buffer.from(JSON.stringify(payload)).toString("base64url");
+}
+
+function sign(value, secret) {
+  return createHmac("sha256", secret).update(value).digest("base64url");
 }

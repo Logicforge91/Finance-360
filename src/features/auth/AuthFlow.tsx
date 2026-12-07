@@ -48,7 +48,7 @@ function AuthFlow({ onAuthenticated }: AuthFlowProps) {
       const savedSession = sessionStorage.getItem(onboardingSessionKey);
       if (savedSession) {
         const session = JSON.parse(savedSession) as ApiSession;
-        if (session.userId && session.memberId && session.workspaceId) {
+        if (session.userId && session.memberId && session.workspaceId && session.token) {
           setApiSession(session);
           setPendingSession(session);
           setStage("onboarding");

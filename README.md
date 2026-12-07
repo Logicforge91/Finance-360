@@ -99,4 +99,4 @@ Run its service tests with:
 npm run api:test
 ~~~
 
-The local development API persists registered users and workspace mutations to an ignored JSON file. The browser uses the session returned by registration/login and sends the member identity to the service. Replace the local JSON adapter with a durable database and add email verification/MFA before deployment.
+The local development API persists registered users and workspace mutations to an ignored JSON file. The browser uses a signed bearer session returned by registration/login; the API does not trust a browser-supplied member identity. Set a long random `SESSION_SECRET` before deployment. Replace the local JSON adapter with a durable database and add email verification/MFA before deployment.

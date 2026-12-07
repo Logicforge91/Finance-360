@@ -10,7 +10,7 @@ function readSession(): ApiSession | null {
     const value = sessionStorage.getItem(sessionKey);
     if (!value) return null;
     const session = JSON.parse(value) as ApiSession;
-    if (!session.userId || !session.memberId || !session.workspaceId) return null;
+    if (!session.userId || !session.memberId || !session.workspaceId || !session.token) return null;
     setApiSession(session);
     return session;
   } catch {

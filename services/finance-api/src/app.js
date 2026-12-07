@@ -16,7 +16,7 @@ export function createApiServer({ store = new MemoryStore(), config = serviceCon
       const result = await routeApiRequest({ request, url, store, config });
       if (url.pathname.startsWith(config.apiPrefix + "/workspaces/")) {
         const workspaceId = url.pathname.split("/").filter(Boolean)[3];
-        recordAuditEvent({ store, workspaceId, actorId: request.headers["x-user-id"], method: request.method, pathname: url.pathname, status: result.status });
+        recordAuditEvent({ store, workspaceId, actorId: request.authSession?.memberId, method: request.method, pathname: url.pathname, status: result.status });
       }
       if (typeof store.persist === "function" && !["GET", "HEAD"].includes(request.method)) {
         await store.persist();

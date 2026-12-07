@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
 import { createApiServer } from "../src/app.js";
+import { serviceConfig } from "../src/config/env.js";
 import { createSeedData } from "../src/data/seed.js";
+import { createSessionToken } from "../src/modules/auth/auth.service.js";
 import { MemoryStore } from "../src/infrastructure/persistence/memoryStore.js";
 
 let server;
@@ -18,8 +20,9 @@ test.before(async () => {
 test.after(() => server.close());
 
 async function request(path, options = {}) {
-  const { userId, body, ...init } = options;
-  const response = await fetch(`${baseUrl}${path}`, { headers: { "Content-Type": "application/json", ...(userId ? { "X-User-Id": userId } : {}) }, ...init, body: body ? JSON.stringify(body) : undefined });
+  const { userId, token, body, ...init } = options;
+  const authToken = token || (userId ? createSessionToken({ userId, memberId: userId, workspaceId: "family-morgan" }, serviceConfig.sessionSecret) : "");
+  const response = await fetch(`${baseUrl}${path}`, { headers: { "Content-Type": "application/json", ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}) }, ...init, body: body ? JSON.stringify(body) : undefined });
   return { status: response.status, body: await response.json() };
 }
 
@@ -32,6 +35,16 @@ test("health endpoint is public", async () => {
 test("protected endpoints require an active workspace member", async () => {
   assert.equal((await request("/api/v1/workspaces/family-morgan/summary")).status, 401);
   assert.equal((await request("/api/v1/workspaces/family-morgan/summary", { userId: "unknown" })).status, 403);
+});
+
+test("browser-supplied member headers cannot impersonate a session", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/workspaces/family-morgan/summary`, { headers: { "X-User-Id": "member-alex" } });
+  assert.equal(response.status, 401);
+});
+
+test("sessions cannot cross workspace boundaries", async () => {
+  const token = createSessionToken({ userId: "member-alex", memberId: "member-alex", workspaceId: "family-morgan" }, serviceConfig.sessionSecret);
+  assert.equal((await request("/api/v1/workspaces/another-workspace/summary", { token })).status, 403);
 });
 
 test("private records stay hidden from other family members", async () => {

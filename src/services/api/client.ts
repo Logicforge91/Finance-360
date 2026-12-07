@@ -2,6 +2,7 @@ export type ApiSession = {
   userId: string;
   memberId: string;
   workspaceId: string;
+  token: string;
 };
 
 export class ApiError extends Error {
@@ -28,7 +29,7 @@ export function setApiSession(session: ApiSession | null) {
 export async function apiRequest<T>(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   headers.set("Content-Type", "application/json");
-  if (activeSession?.memberId) headers.set("X-User-Id", activeSession.memberId);
+  if (activeSession?.token) headers.set("Authorization", `Bearer ${activeSession.token}`);
 
   const controller = init.signal ? undefined : new AbortController();
   const timeout = controller ? globalThis.setTimeout(() => controller.abort(), 12_000) : undefined;
