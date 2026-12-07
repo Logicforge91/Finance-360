@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import AppLayout from "../layouts/AppLayout.tsx";
 import AuthFlow from "../features/auth/AuthFlow.tsx";
 import StatePanel from "../components/common/StatePanel.tsx";
+import AppErrorBoundary from "../components/common/AppErrorBoundary.tsx";
 import ToastNotification from "../components/common/ToastNotification.tsx";
 import navItems from "../data/navigation.ts";
 import { WorkspaceRouter } from "./routes/index.ts";
@@ -38,9 +39,11 @@ export default function App() {
       notificationCount={state.visibleNotifications.filter((notification) => !notification.read).length}
       announce={state.announce}
     >
-      <Suspense fallback={<WorkspaceLoading />}>
-        <WorkspaceRouter state={state} />
-      </Suspense>
+      <AppErrorBoundary>
+        <Suspense fallback={<WorkspaceLoading />}>
+          <WorkspaceRouter state={state} />
+        </Suspense>
+      </AppErrorBoundary>
     </AppLayout>
 
     {state.showModal && <Suspense fallback={null}>
