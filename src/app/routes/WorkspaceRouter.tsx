@@ -25,7 +25,6 @@ type WorkspaceRouterProps = {
 export default function WorkspaceRouter({ state }: WorkspaceRouterProps): ReactNode {
   const {
     activeNav,
-    monthLabel,
     period,
     setPeriod,
     selectedMonth,
@@ -89,10 +88,10 @@ export default function WorkspaceRouter({ state }: WorkspaceRouterProps): ReactN
   } = state;
 
   if (activeNav === "Dashboard") {
-    return <DashboardWorkspace monthLabel={monthLabel} period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={transactions} budgets={budgets} bills={bills} goals={goals} members={familyWorkspace.members} currentMember={currentMember} currentUserName={currentMember?.name || currentOwner} onNavigate={handleNav} announce={announce} canMutate netWorthSummary={netWorthSummary} />;
+    return <DashboardWorkspace period={period} setPeriod={setPeriod} selectedMonth={selectedMonth} setSelectedMonth={setSelectedMonth} setShowModal={setShowModal} transactions={transactions} budgets={budgets} bills={bills} goals={goals} members={familyWorkspace.members} currentMember={currentMember} currentUserName={currentMember?.name || currentOwner} onNavigate={handleNav} announce={announce} canMutate netWorthSummary={netWorthSummary} />;
   }
   if (activeNav === "Transactions") {
-    return <TransactionWorkspace transactions={transactions} onCreate={() => { setEditingTransaction(null); setShowModal(true); }} onEdit={(transaction) => { setEditingTransaction(transaction); setShowModal(true); }} onDelete={deleteTransaction} onImport={importTransactions} announce={announce} canMutate />;
+    return <TransactionWorkspace transactions={transactions} onCreate={() => { setEditingTransaction(null); setShowModal(true); }} onEdit={(transaction) => { setEditingTransaction(transaction); setShowModal(true); }} onDelete={deleteTransaction} onImport={importTransactions} canMutate />;
   }
   if (activeNav === "Accounts") {
     return <AccountWorkspace accounts={accounts} transactions={transactions} onSaveAccount={saveAccount} onArchive={archiveAccount} onReconcile={reconcileAccount} onTransfer={transferBetweenAccounts} announce={announce} canMutate canViewPrivate />;

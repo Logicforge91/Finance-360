@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Icon from "../../components/ui/Icon.tsx";
 import { cn } from "../../utils/classNames.ts";
 import { todayDateKey } from "../../utils/date.ts";
@@ -40,7 +40,7 @@ export default function AddTransactionModal({ onClose, onAdd, initialTransaction
   const accountOptions = accounts.filter((item) => !item.archived).map((item) => item.name);
   const categoryOptions = categories.filter((item) => item.type === (type === "income" ? "income" : "expense") && !item.archived).map((item) => item.name);
 
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
     if (pending) return;
     const numericAmount = Number(amount);

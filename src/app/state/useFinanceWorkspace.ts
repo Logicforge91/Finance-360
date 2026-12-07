@@ -199,7 +199,7 @@ export function useFinanceWorkspace() {
   const saveBillPayment = (occurrence: BillOccurrence, draft: BillPaymentDraft) => { setBills((current) => recordBillPayment(current, occurrence, draft, "")); return true; };
   const rescheduleBill = (occurrence: BillOccurrence, date: string, notes?: string) => setBills((current) => rescheduleBillOccurrence(current, occurrence, date, notes));
   const skipBill = (occurrence: BillOccurrence, notes?: string) => setBills((current) => skipBillOccurrence(current, occurrence, notes));
-  const inviteFamilyMember = (draft: FamilyInvitationDraft) => announce("Family invitations will be connected to the backend next.");
+  const inviteFamilyMember = (_draft: FamilyInvitationDraft) => announce("Family invitations will be connected to the backend next.");
   const resendFamilyInvitation = (_invitationId: string) => announce("Invitation resend will be connected to the backend next.");
   const revokeFamilyInvitation = (_invitationId: string) => announce("Invitation revoke will be connected to the backend next.");
   const updateFamilyMember = (_memberId: string, _memberRole: UserRole, _access: FamilyAccess) => announce("Member permissions will be connected to the backend next.");
@@ -211,8 +211,22 @@ export function useFinanceWorkspace() {
       announce("Workspace settings saved");
     } catch (error) { handleApiError(error, "Workspace settings could not be saved."); }
   };
-  const saveExpenseSplit = (_draft: ExpenseSplitDraft) => announce("Expense splits will be connected to the backend next.");
-  const saveSplitSettlement = (_splitId: string, _draft: SplitSettlementDraft) => announce("Split settlements will be connected to the backend next.");
+  const saveExpenseSplit = (draft: ExpenseSplitDraft) => {
+    try {
+      setExpenseSplits((current) => addExpenseSplit(current, draft));
+      announce("Shared expense added");
+    } catch (error) {
+      announce(error instanceof Error ? error.message : "Shared expense could not be saved.");
+    }
+  };
+  const saveSplitSettlement = (splitId: string, draft: SplitSettlementDraft) => {
+    try {
+      setExpenseSplits((current) => recordSplitSettlement(current, splitId, draft));
+      announce("Settlement recorded");
+    } catch (error) {
+      announce(error instanceof Error ? error.message : "Settlement could not be saved.");
+    }
+  };
   const saveCategory = (draft: CategoryDraft, existingId?: string) => { const existing = existingId ? categoryRecords.find((category) => category.id === existingId) : undefined; try { setCategoryRecords((current) => upsertCategory(current, draft, existingId)); if (existing && existing.name !== draft.name.trim()) setTransactions((current) => renameCategoryLinks(current, existing.name, draft.name.trim())); announce(existingId ? "Category updated for this session" : "Category added for this session"); } catch (error) { announce(error instanceof Error ? error.message : "Category could not be saved"); } };
   const archiveCategory = (category: Category) => setCategoryRecords((current) => toggleCategoryArchived(current, category.id));
   const markNotificationRead = (id: string) => { if (!visibleNotifications.some((notification) => notification.id === id)) return; setReadNotificationIds((current) => current.includes(id) ? current : [...current, id]); };

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Icon from "../../components/ui/Icon.tsx";
 import { cn } from "../../utils/classNames.ts";
 import { todayDateKey } from "../../utils/date.ts";
@@ -30,7 +30,7 @@ function AccountFormModal({ initialAccount, onClose, onSave }: AccountFormModalP
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
     if (pending) return;
     const numericOpeningBalance = Number(openingBalance);

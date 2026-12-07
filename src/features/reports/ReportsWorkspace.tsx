@@ -66,14 +66,13 @@ export default function ReportsWorkspace({ transactions, budgets, goals, members
     return <><PageIntro eyebrow="Authorized financial history" title="Reports & analytics" description="Explore filtered family finance history from your signed-in owner account.">{null}</PageIntro><AccessDeniedState label="Reports & analytics" /></>;
   }
 
-  return <ReportsContent transactions={transactions} budgets={budgets} goals={goals} members={members} currentMember={currentMember} currency={currency} filters={filters} setFilters={setFilters} selectedReport={selectedReport} setSelectedReport={setSelectedReport} exportOpen={exportOpen} setExportOpen={setExportOpen} announce={announce} />;
+  return <ReportsContent transactions={transactions} budgets={budgets} goals={goals} currentMember={currentMember} currency={currency} filters={filters} setFilters={setFilters} selectedReport={selectedReport} setSelectedReport={setSelectedReport} exportOpen={exportOpen} setExportOpen={setExportOpen} announce={announce} />;
 }
 
-function ReportsContent({ transactions, budgets, goals, members, currentMember, currency, filters, setFilters, selectedReport, setSelectedReport, exportOpen, setExportOpen, announce }: {
+function ReportsContent({ transactions, budgets, goals, currentMember, currency, filters, setFilters, selectedReport, setSelectedReport, exportOpen, setExportOpen, announce }: {
   transactions: Transaction[];
   budgets: Budget[];
   goals: Goal[];
-  members: WorkspaceMember[];
   currentMember: WorkspaceMember;
   currency: string;
   filters: ReportFilters;

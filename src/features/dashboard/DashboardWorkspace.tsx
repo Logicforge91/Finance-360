@@ -13,7 +13,6 @@ import type { NetWorthBreakdown } from "./netWorthService.ts";
 import { getBillOccurrences, todayKey } from "../bills/billService.ts";
 
 type DashboardWorkspaceProps = {
-  monthLabel: string;
   period: string;
   setPeriod: (period: string) => void;
   selectedMonth: string;
@@ -32,7 +31,7 @@ type DashboardWorkspaceProps = {
   currentUserName: string;
 };
 
-export default function DashboardWorkspace({ monthLabel, period, setPeriod, selectedMonth, setSelectedMonth, setShowModal, transactions, onNavigate, announce, canMutate, netWorthSummary, budgets, bills, goals, members, currentMember, currentUserName }: DashboardWorkspaceProps) {
+export default function DashboardWorkspace({ period, setPeriod, selectedMonth, setSelectedMonth, setShowModal, transactions, onNavigate, announce, canMutate, netWorthSummary, budgets, bills, goals, members, currentMember, currentUserName }: DashboardWorkspaceProps) {
   const [memberFilter, setMemberFilter] = useState("Everyone");
   const [accountFilter, setAccountFilter] = useState("All accounts");
   const [viewFilter, setViewFilter] = useState("Shared view");

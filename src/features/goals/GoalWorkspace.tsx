@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../../components/ui/Icon.tsx";
 import CardHeading from "../../components/ui/CardHeading.tsx";
 import PageIntro from "../../components/layout/PageIntro.tsx";
@@ -89,7 +89,7 @@ function ContributionForm({ mode, accounts, saved, onCancel, onSave }: { mode: G
   const [error, setError] = useState("");
   const numericAmount = Number(amount);
   const activeType = mode === "withdrawal" ? "withdrawal" : type;
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) return setError("Enter a positive contribution amount.");
     if (activeType === "withdrawal" && numericAmount > saved) return setError("Withdrawal cannot be greater than the saved amount.");
@@ -114,7 +114,7 @@ function GoalFormModal({ initialGoal, onClose, onSave }: { initialGoal: Goal | n
   const [visibility, setVisibility] = useState<"private" | "shared">(initialGoal?.visibility || "shared");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
     if (pending) return;
     const numericTarget = Number(target);

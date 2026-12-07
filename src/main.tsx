@@ -1,10 +1,14 @@
-import React, { StrictMode } from "react";
+import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import "./styles/globals.css";
-import "./styles/rewrite.css";
+import "./styles/app.css";
+const rootElement = document.getElementById("root");
 
-createRoot(document.getElementById("root")!).render(
+if (!rootElement) {
+  throw new Error("Finance 360 could not find the #root mount element.");
+}
+
+createRoot(rootElement).render(
   <StrictMode>
     <App />
   </StrictMode>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Icon from "../../components/ui/Icon.tsx";
 import PageIntro from "../../components/layout/PageIntro.tsx";
 import type { FamilyWorkspace, ThemePreference, WorkspaceMember } from "../../types/finance.ts";
@@ -35,7 +35,7 @@ export default function SettingsWorkspace({ settings, members, themePreference, 
     setError("");
   };
 
-  const save = (event: React.FormEvent) => {
+  const save = (event: FormEvent) => {
     event.preventDefault();
     if (!canManage) return;
     if (!draft.familyName.trim()) {

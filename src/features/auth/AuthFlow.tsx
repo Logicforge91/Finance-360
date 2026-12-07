@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import AuthLayout from "../../layouts/AuthLayout.tsx";
 import Icon from "../../components/ui/Icon.tsx";
 import { cn } from "../../utils/classNames.ts";
@@ -71,7 +71,7 @@ function AuthFlow({ onAuthenticated }: AuthFlowProps) {
 
   const validateEmail = (email: string) => /^\S+@\S+\.\S+$/.test(email.trim());
 
-  const submitAuth = async (event: React.FormEvent) => {
+  const submitAuth = async (event: FormEvent) => {
     event.preventDefault();
     if (pending) return;
     setError("");
@@ -117,7 +117,7 @@ function AuthFlow({ onAuthenticated }: AuthFlowProps) {
     }
   };
 
-  const submitRecovery = (event: React.FormEvent) => {
+  const submitRecovery = (event: FormEvent) => {
     event.preventDefault();
     if (pending) return;
     setError("");
@@ -231,12 +231,6 @@ function RegisterForm({ form, updateForm, showPassword, setShowPassword, pending
 
 function RecoveryForm({ form, updateForm, showPassword, setShowPassword, recoveryStep, pending, error, notice, submitRecovery, goTo }: any) {
   return <><button className="back-link" onClick={() => goTo("signin")}><Icon name="arrowLeft" size={15} /> Back to sign in</button><AuthHeader eyebrow="Account recovery" title={recoveryStep === "request" ? "Reset your password" : "Choose a new password"} description={recoveryStep === "request" ? "We’ll send a secure reset link to your verified email." : "Your reset link is ready. Choose a password you have not used before."} /><form className="auth-form" onSubmit={submitRecovery}>{recoveryStep === "request" ? <Field label="Email address" value={form.email} onChange={(value: string) => updateForm("email", value)} type="email" placeholder="you@example.com" autoComplete="email" /> : <><PasswordField label="New password" value={form.password} onChange={(value: string) => updateForm("password", value)} showPassword={showPassword} setShowPassword={setShowPassword} autoComplete="new-password" /><Field label="Confirm new password" value={form.confirmation} onChange={(value: string) => updateForm("confirmation", value)} type={showPassword ? "text" : "password"} placeholder="Repeat your password" autoComplete="new-password" /></>}<AuthMessage error={error} notice={notice} /><button className="primary-button auth-submit" disabled={pending}>{pending ? "Working securely…" : recoveryStep === "request" ? "Send reset link" : "Update password"}</button></form>{recoveryStep === "request" && <p className="auth-footnote">Reset links expire after 30 minutes. Never share your reset link.</p>}</>;
-}
-
-function MfaForm({ code, setCode, expiresIn, pending, error, notice, submitMfa, resendCode, goTo }: any) {
-  const minutes = Math.floor(expiresIn / 60).toString().padStart(2, "0");
-  const seconds = (expiresIn % 60).toString().padStart(2, "0");
-  return <><button className="back-link" onClick={goTo}><Icon name="arrowLeft" size={15} /> Use a different account</button><AuthHeader eyebrow="Verification required" title="Enter your one-time code" description="We sent a 6-digit code to your verified email. This step protects your family workspace." /><form className="auth-form" onSubmit={submitMfa}><label className="auth-field">One-time code<div className="auth-input-wrap"><input className="otp-input" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} placeholder="000000" autoComplete="one-time-code" /></div></label><div className={cn("code-expiry", expiresIn === 0 && "expired")}><Icon name="clock" size={14} /> {expiresIn === 0 ? "Code expired" : "Code expires in " + minutes + ":" + seconds}</div><AuthMessage error={error} notice={notice} /><button className="primary-button auth-submit" disabled={pending}>{pending ? "Verifying…" : "Verify and continue"}</button></form><div className="auth-code-help"><span>Didn't get a code?</span><button className="text-button auth-link" onClick={resendCode}>Resend code</button><small>Demo code: 123456</small></div></>;
 }
 
 function OnboardingForm({ step, form, updateForm, familyMode, setFamilyMode, error, notice, nextStep, skipAccount }: any) {

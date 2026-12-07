@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../../components/ui/Icon.tsx";
 import CardHeading from "../../components/ui/CardHeading.tsx";
 import PageIntro from "../../components/layout/PageIntro.tsx";
@@ -132,7 +132,7 @@ function BudgetFormModal({ initialBudget, budgets, categories, defaultPeriod, on
   const duplicates = allocations.filter((allocation, index) => allocations.findIndex((candidate) => candidate.category === allocation.category) !== index);
   const existingOverlap = allocations.some((allocation) => budgets.some((budget) => budget.id !== initialBudget?.id && budget.period === period && budget.scope === scope && budget.allocations.some((candidate) => candidate.category === allocation.category)));
   const updateAllocation = (id: string, field: "category" | "limit" | "alertPercentage", value: string) => setAllocations((current) => current.map((allocation) => allocation.id === id ? { ...allocation, [field]: field === "category" ? value : Number(value) } : allocation));
-  const submit = (event: React.FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
     if (pending) return;
     if (!name.trim()) return setError("Enter a budget name.");

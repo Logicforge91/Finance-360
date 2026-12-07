@@ -39,11 +39,8 @@ src/
 │   └── settings/
 ├── hooks/
 ├── services/
-├── stores/
-├── routes/
 ├── types/
 ├── utils/
-├── config/
 ├── styles/
 ├── App.tsx                 # stable public entrypoint
 └── main.tsx

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState, type ChangeEvent } from "react";
 import Icon from "../../components/ui/Icon.tsx";
 import PageIntro from "../../components/layout/PageIntro.tsx";
 import CardHeading from "../../components/ui/CardHeading.tsx";
@@ -11,7 +11,6 @@ type TransactionWorkspaceProps = {
   onEdit: (transaction: Transaction) => void;
   onDelete: (transaction: Transaction) => void;
   onImport: (rows: any[]) => void;
-  announce: (message: string) => void;
   canMutate: boolean;
 };
 
@@ -25,7 +24,7 @@ function recordId(transaction: Transaction, index: number) {
   return transaction.id || transaction.merchant + "-" + transaction.date + "-" + index;
 }
 
-function TransactionWorkspace({ transactions, onCreate, onEdit, onDelete, onImport, announce, canMutate }: TransactionWorkspaceProps) {
+function TransactionWorkspace({ transactions, onCreate, onEdit, onDelete, onImport, canMutate }: TransactionWorkspaceProps) {
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("All types");
   const [categoryFilter, setCategoryFilter] = useState("All categories");
@@ -83,7 +82,7 @@ function TransactionDetail({ transaction, canMutate, onClose, onEdit, onDelete }
 
 function ImportPreview({ transactions, onClose, onImport }: any) {
   const [rows, setRows] = useState<any[]>([]);
-  const parseFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const parseFile = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();

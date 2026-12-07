@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import Icon from "../../components/ui/Icon.tsx";
 import CardHeading from "../../components/ui/CardHeading.tsx";
 import PageIntro from "../../components/layout/PageIntro.tsx";
@@ -80,7 +80,7 @@ function AccountDetailModal({ account, balance, transactions, canMutate, onClose
   const [error, setError] = useState("");
   const reconciliation = reconciliationState(account, balance);
   const difference = account.reconciledBalance === undefined ? null : balance - account.reconciledBalance;
-  const submitReconciliation = (event: React.FormEvent) => {
+  const submitReconciliation = (event: FormEvent) => {
     event.preventDefault();
     const numericBalance = Number(statementBalance);
     if (!Number.isFinite(numericBalance) || numericBalance < 0) return setError("Enter a valid statement balance.");

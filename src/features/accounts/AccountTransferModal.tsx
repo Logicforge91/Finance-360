@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Icon from "../../components/ui/Icon.tsx";
 import type { Account, AccountTransferDraft } from "../../types/finance.ts";
 import { formatCurrency } from "../../utils/formatCurrency.ts";
@@ -34,7 +34,7 @@ function AccountTransferModal({ accounts, balances, onClose, onTransfer }: Accou
     if (!date) return "Choose a transfer date.";
     return "";
   };
-  const continueToSummary = (event: React.FormEvent) => {
+  const continueToSummary = (event: FormEvent) => {
     event.preventDefault();
     const validationError = validate();
     if (validationError) return setError(validationError);
